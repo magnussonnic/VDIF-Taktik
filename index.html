@@ -1,0 +1,1352 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>VDIF Herr 2027 – Taktikbräda 1-4-1:2-3</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Inter', sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+      margin: 0;
+      padding: 0;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Plan-container med responsiv aspect-ratio */
+    #pitch-wrapper {
+      position: relative;
+      width: 100%;
+      max-width: 680px;
+      margin: 0 auto;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55), 0 0 0 4px rgba(255,255,255,0.08);
+    }
+
+    #pitch-svg {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    #pitch-svg.draw-mode {
+      cursor: crosshair;
+    }
+
+    /* Pluttar (dragbara SVG-grupper) */
+    .draggable {
+      cursor: grab;
+      transition: filter 0.12s ease;
+    }
+    .draggable:active, .draggable.dragging {
+      cursor: grabbing;
+      filter: drop-shadow(0 6px 10px rgba(0,0,0,0.65));
+    }
+    #pitch-svg.draw-mode .draggable {
+      cursor: crosshair;
+      pointer-events: none;
+    }
+    .player-circle {
+      transition: fill 0.2s ease, stroke 0.2s ease;
+    }
+
+    /* Ritade linjer */
+    .drawn-line {
+      cursor: pointer;
+    }
+    .drawn-line:hover {
+      opacity: 0.72;
+    }
+
+    /* Flikar & toggle-knappar */
+    .phase-btn {
+      transition: all 0.16s ease;
+      white-space: nowrap;
+    }
+    .phase-btn.active {
+      background: linear-gradient(135deg, #22c55e, #16a34a);
+      color: #fff;
+      box-shadow: 0 4px 14px rgba(34, 197, 94, 0.35);
+      border-color: transparent;
+    }
+    .view-btn.active {
+      background: #0284c7;
+      color: #fff;
+      border-color: #38bdf8;
+    }
+    .tool-btn.active {
+      background: #1e293b;
+      color: #f8fafc;
+      border-color: #38bdf8;
+      box-shadow: 0 0 0 1px rgba(56,189,248,0.4);
+    }
+    .toggle-chip input:checked + span {
+      background: #1e293b;
+      border-color: #38bdf8;
+      color: #e0f2fe;
+    }
+    .toggle-chip input:checked + span .dot {
+      background: #38bdf8;
+      box-shadow: 0 0 8px #38bdf8;
+    }
+
+    /* Färgcirklar i ritverktyget */
+    .color-dot {
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+    .color-dot.active {
+      transform: scale(1.22);
+      box-shadow: 0 0 0 2px #0f172a, 0 0 0 4px #f8fafc;
+    }
+
+    /* Toast / meddelanderuta (istället för alert) */
+    #toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid #334155;
+      padding: 10px 20px;
+      border-radius: 999px;
+      font-size: 0.875rem;
+      font-weight: 500;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 50;
+    }
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body class="min-h-screen p-3 sm:p-5 lg:p-6">
+  <div class="max-w-7xl mx-auto">
+
+    <!-- Header -->
+    <header class="flex flex-col gap-3 mb-4 pb-4 border-b border-slate-800">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <div class="flex items-center gap-2.5">
+            <span id="badge-club" class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-emerald-600 text-white font-extrabold text-xs tracking-tight shadow-md">VD</span>
+            <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-white">
+              VDIF Herr 2027 <span class="text-slate-400 font-medium">– Taktikbräda</span>
+            </h1>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-400 mt-1">
+            Interaktiv plan för <strong class="text-slate-200">1-4-1:2-3</strong> • Sparar ändringar per flik • Flytta pluttar &amp; rita linjer/pilar
+          </p>
+        </div>
+        <button id="btn-export" class="self-start sm:self-auto px-3.5 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs sm:text-sm font-semibold shadow-sm transition flex items-center gap-1.5">
+          ⬇ Ladda ner bild (PNG)
+        </button>
+      </div>
+
+      <!-- Flikrad: Anfall / Omställning / Försvar -->
+      <div class="flex flex-wrap items-center gap-1.5 bg-slate-900 p-1.5 rounded-xl border border-slate-800">
+        <button data-phase="buildup" class="phase-btn active px-3 py-1.5 rounded-lg text-xs font-semibold border border-transparent">
+          SPU
+        </button>
+        <button data-phase="established" class="phase-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white border border-transparent">
+          Etablering
+        </button>
+        <button data-phase="ktagm" class="phase-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white border border-transparent">
+          KTAGM
+        </button>
+        <span class="hidden sm:inline-block w-px h-5 bg-slate-700 mx-0.5"></span>
+        <button data-phase="off_trans" class="phase-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white border border-transparent">
+          Off. Omställning
+        </button>
+        <button data-phase="def_trans" class="phase-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white border border-transparent">
+          Def. Omställning
+        </button>
+        <span class="hidden sm:inline-block w-px h-5 bg-slate-700 mx-0.5"></span>
+        <button data-phase="fspu" class="phase-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white border border-transparent">
+          FSPU
+        </button>
+        <button data-phase="fora" class="phase-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white border border-transparent">
+          FORA
+        </button>
+      </div>
+    </header>
+
+    <!-- Huvudlayout -->
+    <main class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+      <!-- Vänster / Mitten: Fotbollsplan + Ritverktyg -->
+      <section class="lg:col-span-8 flex flex-col gap-3">
+
+        <!-- Vy-toggle & Ritverktyg ovanför planen -->
+        <div class="bg-slate-900/95 border border-slate-800 rounded-xl p-2.5 flex flex-col gap-2.5">
+          <!-- Rad 1: Vy / Zoom på planen -->
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">Vy:</span>
+              <button data-view="full" class="view-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-800 text-slate-300 border border-slate-700 hover:text-white transition">Helplan</button>
+              <button data-view="off" class="view-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-800 text-slate-300 border border-slate-700 hover:text-white transition">Offensiv halva</button>
+              <button data-view="mid" class="view-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-800 text-slate-300 border border-slate-700 hover:text-white transition">Mittzon</button>
+              <button data-view="def" class="view-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-800 text-slate-300 border border-slate-700 hover:text-white transition">Defensiv halva</button>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button id="btn-color" class="px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-semibold border border-slate-700 transition flex items-center gap-1.5">
+                <span id="color-swatch" class="w-2.5 h-2.5 rounded-full bg-emerald-600 border border-white"></span>
+                <span id="color-name">Grön/Vit</span>
+              </button>
+              <button id="btn-reset" class="px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-semibold border border-slate-700 transition">
+                ↺ Återställ flik
+              </button>
+            </div>
+          </div>
+
+          <!-- Rad 2: Ritverktyg (Flytta vs Rita linje) -->
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button id="tool-move" class="tool-btn active px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-950 text-slate-300 border border-slate-700 transition">
+                ✋ Flytta pluttar
+              </button>
+              <button id="tool-draw" class="tool-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-950 text-slate-300 border border-slate-700 transition">
+                ✎ Rita linje
+              </button>
+              <span class="hidden sm:inline-block w-px h-4 bg-slate-700 mx-0.5"></span>
+              <button id="line-solid" class="tool-btn active px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-950 text-slate-300 border border-slate-700 transition" title="Heldragen linje (passning / bollföring)">
+                ─── Heldragen
+              </button>
+              <button id="line-dashed" class="tool-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-950 text-slate-300 border border-slate-700 transition" title="Streckad linje (löpväg utan boll)">
+                - - - Streckad
+              </button>
+              <button id="line-arrow" class="tool-btn active px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-950 text-slate-300 border border-slate-700 transition" title="Slå på/av pilspets på slutet">
+                → Pil
+              </button>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <!-- Linjefärger -->
+              <div class="flex items-center gap-1.5 mr-1">
+                <button data-lcolor="#ffffff" class="color-dot active w-4 h-4 rounded-full bg-white border border-slate-500" title="Vit"></button>
+                <button data-lcolor="#facc15" class="color-dot w-4 h-4 rounded-full bg-yellow-400 border border-slate-500" title="Gul (passning / prio 1)"></button>
+                <button data-lcolor="#f87171" class="color-dot w-4 h-4 rounded-full bg-red-400 border border-slate-500" title="Röd (press / hot)"></button>
+                <button data-lcolor="#38bdf8" class="color-dot w-4 h-4 rounded-full bg-sky-400 border border-slate-500" title="Blå (säkring / försvar)"></button>
+              </div>
+              <button id="btn-undo-line" class="px-2 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition" title="Ångra senaste linjen">
+                ↶ Ångra
+              </button>
+              <button id="btn-clear-lines" class="px-2 py-1 rounded-md bg-slate-800 hover:bg-rose-900/60 text-slate-200 hover:text-rose-200 text-xs font-semibold border border-slate-700 transition" title="Rensa alla linjer på denna flik">
+                🗑 Rensa linjer
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div id="pitch-wrapper">
+          <!-- SVG Fotbollsplan -->
+          <svg id="pitch-svg" viewBox="0 0 680 960" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <!-- Gräsrand-mönster -->
+              <pattern id="grass-stripes" width="680" height="80" patternUnits="userSpaceOnUse">
+                <rect x="0" y="0" width="680" height="40" fill="#2e7d32" />
+                <rect x="0" y="40" width="680" height="40" fill="#2a732e" />
+              </pattern>
+              <!-- Skuggning för Golden Zone -->
+              <pattern id="hatch-gold" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                <rect width="12" height="12" fill="rgba(250, 204, 21, 0.18)" />
+                <line x1="0" y1="0" x2="0" y2="12" stroke="rgba(250, 204, 21, 0.45)" stroke-width="3" />
+              </pattern>
+              <!-- Skuggning för Assistytor -->
+              <pattern id="hatch-purple" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
+                <rect width="12" height="12" fill="rgba(168, 85, 247, 0.16)" />
+                <line x1="0" y1="0" x2="0" y2="12" stroke="rgba(192, 132, 252, 0.4)" stroke-width="3" />
+              </pattern>
+              <!-- Skuggning för Coach Dogges / Assist-V blå zoner -->
+              <pattern id="hatch-assist-blue" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+                <rect width="10" height="10" fill="rgba(37, 99, 235, 0.34)" />
+                <line x1="0" y1="0" x2="0" y2="10" stroke="rgba(147, 197, 253, 0.42)" stroke-width="2" />
+              </pattern>
+              <!-- Pilspetsar för ritade linjer -->
+              <marker id="arrow-ffffff" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#ffffff" />
+              </marker>
+              <marker id="arrow-facc15" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#facc15" />
+              </marker>
+              <marker id="arrow-f87171" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#f87171" />
+              </marker>
+              <marker id="arrow-38bdf8" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" />
+              </marker>
+              <!-- Filter för mjuk skugga under pluttar -->
+              <filter id="token-shadow" x="-30%" y="-30%" width="160%" height="160%">
+                <feDropShadow dx="0" dy="2" stdDeviation="2.2" flood-color="#000" flood-opacity="0.45" />
+              </filter>
+            </defs>
+
+            <!-- Bakgrund / gräs -->
+            <rect id="pitch-bg" x="0" y="0" width="680" height="960" fill="url(#grass-stripes)" />
+
+            <!-- Lager 1: Planlinjer -->
+            <g id="layer-pitch-lines" stroke="rgba(255,255,255,0.78)" stroke-width="2.5" fill="none">
+              <rect x="20" y="20" width="640" height="920" />
+              <line x1="20" y1="480" x2="660" y2="480" />
+              <circle cx="340" cy="480" r="76" />
+              <circle cx="340" cy="480" r="3" fill="rgba(255,255,255,0.85)" />
+              <!-- Offensivt straffområde -->
+              <rect x="148" y="20" width="384" height="148" />
+              <rect x="248" y="20" width="184" height="52" />
+              <circle cx="340" cy="128" r="3" fill="rgba(255,255,255,0.85)" />
+              <path d="M 272 168 A 76 76 0 0 0 408 168" />
+              <!-- Defensivt straffområde -->
+              <rect x="148" y="792" width="384" height="148" />
+              <rect x="248" y="888" width="184" height="52" />
+              <circle cx="340" cy="832" r="3" fill="rgba(255,255,255,0.85)" />
+              <path d="M 272 792 A 76 76 0 0 1 408 792" />
+            </g>
+
+            <!-- Lager 2: 5 vertikala korridorer -->
+            <g id="layer-corridors" stroke="rgba(255,255,255,0.28)" stroke-width="1.5" stroke-dasharray="8,8">
+              <line x1="148" y1="20" x2="148" y2="940" />
+              <line x1="252" y1="20" x2="252" y2="940" />
+              <line x1="428" y1="20" x2="428" y2="940" />
+              <line x1="532" y1="20" x2="532" y2="940" />
+            </g>
+
+            <!-- Lager 3: Offensiv Golden Zone & Assistytor -->
+            <g id="layer-attack-zones">
+              <rect x="148" y="20" width="104" height="148" fill="url(#hatch-purple)" stroke="rgba(192,132,252,0.55)" stroke-width="1.5" />
+              <rect x="428" y="20" width="104" height="148" fill="url(#hatch-purple)" stroke="rgba(192,132,252,0.55)" stroke-width="1.5" />
+              <rect x="252" y="20" width="176" height="148" fill="url(#hatch-gold)" stroke="rgba(250,204,21,0.7)" stroke-width="1.8" />
+              <text x="200" y="96" font-family="Inter, sans-serif" font-size="10" font-weight="700" fill="#f3e8ff" text-anchor="middle">ASSISTYTA</text>
+              <text x="480" y="96" font-family="Inter, sans-serif" font-size="10" font-weight="700" fill="#f3e8ff" text-anchor="middle">ASSISTYTA</text>
+              <text x="340" y="96" font-family="Inter, sans-serif" font-size="11.5" font-weight="800" fill="#fef08a" text-anchor="middle">GOLDEN ZONE</text>
+            </g>
+
+            <!-- Lager 3b: Defensiv Golden Zone (FORA) -->
+            <g id="layer-def-zones" style="display:none;">
+              <rect x="148" y="792" width="104" height="148" fill="url(#hatch-purple)" stroke="rgba(192,132,252,0.55)" stroke-width="1.5" />
+              <rect x="428" y="792" width="104" height="148" fill="url(#hatch-purple)" stroke="rgba(192,132,252,0.55)" stroke-width="1.5" />
+              <rect x="252" y="792" width="176" height="148" fill="url(#hatch-gold)" stroke="rgba(250,204,21,0.75)" stroke-width="2" />
+              <text x="200" y="868" font-family="Inter, sans-serif" font-size="10" font-weight="700" fill="#f3e8ff" text-anchor="middle">YTTERZON</text>
+              <text x="480" y="868" font-family="Inter, sans-serif" font-size="10" font-weight="700" fill="#f3e8ff" text-anchor="middle">YTTERZON</text>
+              <text x="340" y="860" font-family="Inter, sans-serif" font-size="11.5" font-weight="800" fill="#fef08a" text-anchor="middle">GOLDEN ZONE</text>
+              <text x="340" y="876" font-family="Inter, sans-serif" font-size="9.5" font-weight="700" fill="#fde68a" text-anchor="middle">SKYDDA</text>
+            </g>
+
+            <!-- Lager 3c: Presslinje (FSPU) -->
+            <g id="layer-press-line" style="display:none;">
+              <line x1="20" y1="360" x2="660" y2="360" stroke="#f87171" stroke-width="2.5" stroke-dasharray="10,6" />
+              <rect x="275" y="348" width="130" height="22" rx="6" fill="#991b1b" stroke="#fca5a5" stroke-width="1.2" />
+              <text x="340" y="363" font-family="Inter, sans-serif" font-size="10" font-weight="800" fill="#fef2f2" text-anchor="middle">PRESSLINJE</text>
+            </g>
+
+            <!-- Lager 4: Kontringsskydd (Rest defense) -->
+            <g id="layer-rest-defense">
+              <polygon
+                id="rest-defense-poly"
+                points=""
+                fill="rgba(56, 189, 248, 0.18)"
+                stroke="#38bdf8"
+                stroke-width="2"
+                stroke-dasharray="6,5"
+              />
+              <text
+                id="rest-defense-label"
+                x="340"
+                y="700"
+                font-family="Inter, sans-serif"
+                font-size="10.5"
+                font-weight="800"
+                fill="#e0f2fe"
+                text-anchor="middle"
+                style="paint-order: stroke; stroke: rgba(15,23,42,0.85); stroke-width: 3px;"
+              >KONTRINGSSKYDD: MB + DM</text>
+            </g>
+
+            <!-- Lager 4b: Douglas Jakobsens Assist-V -->
+            <g id="layer-assist-v" style="display:none;">
+              <polygon
+                points="20,168 264,480 416,480 660,168 660,20 20,20"
+                fill="rgba(37, 99, 235, 0.10)"
+                stroke="none"
+              />
+              <rect x="148" y="20" width="104" height="148" fill="url(#hatch-assist-blue)" stroke="#60a5fa" stroke-width="2.5" rx="3" />
+              <text x="200" y="92" font-family="Inter, sans-serif" font-size="11" font-weight="800" fill="#eff6ff" text-anchor="middle">ASSISTYTA</text>
+              <text x="200" y="106" font-family="Inter, sans-serif" font-size="9.5" font-weight="700" fill="#bfdbfe" text-anchor="middle">(ASSIST ZONE)</text>
+
+              <rect x="428" y="20" width="104" height="148" fill="url(#hatch-assist-blue)" stroke="#60a5fa" stroke-width="2.5" rx="3" />
+              <text x="480" y="92" font-family="Inter, sans-serif" font-size="11" font-weight="800" fill="#eff6ff" text-anchor="middle">ASSISTYTA</text>
+              <text x="480" y="106" font-family="Inter, sans-serif" font-size="9.5" font-weight="700" fill="#bfdbfe" text-anchor="middle">(ASSIST ZONE)</text>
+
+              <rect x="252" y="20" width="176" height="148" fill="rgba(113, 63, 18, 0.72)" stroke="#facc15" stroke-width="2.5" rx="3" />
+              <text x="340" y="94" font-family="Inter, sans-serif" font-size="13" font-weight="800" fill="#fef08a" text-anchor="middle">GOLDEN ZONE</text>
+              <text x="340" y="110" font-family="Inter, sans-serif" font-size="9.5" font-weight="600" fill="#fde68a" text-anchor="middle">Central avslutszon</text>
+
+              <polyline points="20,168 264,480 416,480 660,168" fill="none" stroke="#3b82f6" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round" />
+              <polyline points="20,168 264,480 416,480 660,168" fill="none" stroke="#dbeafe" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="8,8" opacity="0.85" />
+
+              <rect x="276" y="469" width="128" height="22" rx="6" fill="#1d4ed8" stroke="#93c5fd" stroke-width="1.5" />
+              <text x="340" y="484" font-family="Inter, sans-serif" font-size="10.5" font-weight="800" fill="#ffffff" text-anchor="middle">ASSISTS V</text>
+
+              <g font-family="Inter, sans-serif" font-size="10" font-weight="800" fill="#eff6ff" text-anchor="middle" opacity="0.92">
+                <text x="84" y="206">YTTRE</text>
+                <text x="84" y="218" font-size="8.5" fill="#bfdbfe">(OUTER)</text>
+                <text x="212" y="206">INRE</text>
+                <text x="212" y="218" font-size="8.5" fill="#bfdbfe">(INNER)</text>
+                <text x="340" y="206">CENTRAL</text>
+                <text x="340" y="218" font-size="8.5" fill="#bfdbfe">(CENTRAL)</text>
+                <text x="468" y="206">INRE</text>
+                <text x="468" y="218" font-size="8.5" fill="#bfdbfe">(INNER)</text>
+                <text x="596" y="206">YTTRE</text>
+                <text x="596" y="218" font-size="8.5" fill="#bfdbfe">(OUTER)</text>
+              </g>
+            </g>
+
+            <!-- Lager 4c: Ritade linjer & pilar -->
+            <g id="layer-lines"></g>
+            <g id="layer-line-preview"></g>
+
+            <!-- Lager 5: Motståndare (gula pluttar, valfritt) -->
+            <g id="layer-opponents"></g>
+
+            <!-- Lager 6: Hemmaspelare (1-11) -->
+            <g id="layer-home"></g>
+
+            <!-- Lager 7: Fotboll -->
+            <g id="layer-ball"></g>
+          </svg>
+        </div>
+      </section>
+
+      <!-- Höger: Kontroller, zoner & taktiska principer -->
+      <aside class="lg:col-span-4 flex flex-col gap-4">
+
+        <!-- Zoner & Lager -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+          <h2 class="text-sm font-bold text-white uppercase tracking-wider mb-3">Zoner &amp; hjälplinjer</h2>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2">
+            <label class="toggle-chip cursor-pointer block">
+              <input type="checkbox" id="chk-corridors" class="hidden" checked />
+              <span class="flex items-center justify-between px-3 py-2 rounded-xl border border-slate-700 bg-slate-950/60 text-xs sm:text-sm font-medium text-slate-300 transition">
+                <span>5 vertikala korridorer</span>
+                <span class="dot w-2.5 h-2.5 rounded-full bg-slate-600 transition"></span>
+              </span>
+            </label>
+
+            <label class="toggle-chip cursor-pointer block">
+              <input type="checkbox" id="chk-assist-v" class="hidden" />
+              <span class="flex items-center justify-between px-3 py-2 rounded-xl border border-slate-700 bg-slate-950/60 text-xs sm:text-sm font-medium text-slate-300 transition">
+                <span>Assist-V (offensiv zon)</span>
+                <span class="dot w-2.5 h-2.5 rounded-full bg-slate-600 transition"></span>
+              </span>
+            </label>
+
+            <label class="toggle-chip cursor-pointer block">
+              <input type="checkbox" id="chk-attack-zones" class="hidden" checked />
+              <span class="flex items-center justify-between px-3 py-2 rounded-xl border border-slate-700 bg-slate-950/60 text-xs sm:text-sm font-medium text-slate-300 transition">
+                <span>Golden Zone &amp; Assistytor</span>
+                <span class="dot w-2.5 h-2.5 rounded-full bg-slate-600 transition"></span>
+              </span>
+            </label>
+
+            <label class="toggle-chip cursor-pointer block">
+              <input type="checkbox" id="chk-def-zones" class="hidden" />
+              <span class="flex items-center justify-between px-3 py-2 rounded-xl border border-slate-700 bg-slate-950/60 text-xs sm:text-sm font-medium text-slate-300 transition">
+                <span>Defensiv Golden Zone (FORA)</span>
+                <span class="dot w-2.5 h-2.5 rounded-full bg-slate-600 transition"></span>
+              </span>
+            </label>
+
+            <label class="toggle-chip cursor-pointer block">
+              <input type="checkbox" id="chk-press-line" class="hidden" />
+              <span class="flex items-center justify-between px-3 py-2 rounded-xl border border-slate-700 bg-slate-950/60 text-xs sm:text-sm font-medium text-slate-300 transition">
+                <span>Presslinje (FSPU)</span>
+                <span class="dot w-2.5 h-2.5 rounded-full bg-slate-600 transition"></span>
+              </span>
+            </label>
+
+            <label class="toggle-chip cursor-pointer block">
+              <input type="checkbox" id="chk-rest-defense" class="hidden" checked />
+              <span class="flex items-center justify-between px-3 py-2 rounded-xl border border-slate-700 bg-slate-950/60 text-xs sm:text-sm font-medium text-slate-300 transition">
+                <span>Kontringsskydd (MB + DM / Backlinje + DM)</span>
+                <span class="dot w-2.5 h-2.5 rounded-full bg-slate-600 transition"></span>
+              </span>
+            </label>
+
+            <label class="toggle-chip cursor-pointer block">
+              <input type="checkbox" id="chk-opponents" class="hidden" />
+              <span class="flex items-center justify-between px-3 py-2 rounded-xl border border-slate-700 bg-slate-950/60 text-xs sm:text-sm font-medium text-slate-300 transition">
+                <span>Visa motståndare (11 gula)</span>
+                <span class="dot w-2.5 h-2.5 rounded-full bg-slate-600 transition"></span>
+              </span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Nyckelprinciper (dynamisk efter aktiv fas) -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+          <div class="flex items-center justify-between mb-2">
+            <h2 id="info-title" class="text-sm font-bold text-emerald-400 uppercase tracking-wider">SPU – Speluppbyggnad</h2>
+            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">VDIF 2027</span>
+          </div>
+          <ul id="info-list" class="space-y-2.5 text-xs sm:text-sm text-slate-300 leading-relaxed"></ul>
+        </div>
+
+        <!-- Tips -->
+        <div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-4 text-xs text-slate-400 leading-relaxed">
+          <p class="font-semibold text-slate-200 mb-1">Tips:</p>
+          <p>
+            Alla flikar har eget sparat minne för både pluttar och ritade linjer. I ritläget klickar och drar du direkt på planen – klicka på en befintlig linje för att ta bort just den, eller använd <strong class="text-slate-200">Ångra</strong> / <strong class="text-slate-200">Rensa linjer</strong>.
+          </p>
+        </div>
+
+      </aside>
+    </main>
+  </div>
+
+  <!-- Meddelanderuta -->
+  <div id="toast">Bild sparad!</div>
+
+  <script>
+    // =========================================================================
+    // DATA: Grundpositioner, vyer och standardlager för alla 7 flikar
+    // =========================================================================
+    const HOME_ROLES = [
+      { id: 1,  num: '1',  role: 'MV' },
+      { id: 2,  num: '2',  role: 'HB' },
+      { id: 3,  num: '3',  role: 'VB' },
+      { id: 4,  num: '4',  role: 'MB' },
+      { id: 5,  num: '5',  role: 'MB' },
+      { id: 6,  num: '6',  role: 'DM' },
+      { id: 7,  num: '7',  role: 'CM' },
+      { id: 8,  num: '8',  role: 'CM' },
+      { id: 9,  num: '9',  role: 'HY' },
+      { id: 10, num: '10', role: 'CF' },
+      { id: 11, num: '11', role: 'VY' }
+    ];
+
+    const VIEW_BOXES = {
+      full: '0 0 680 960',
+      off:  '0 0 680 560',
+      mid:  '0 210 680 540',
+      def:  '0 400 680 560'
+    };
+
+    const PRESETS = {
+      buildup: {
+        defaultView: 'full',
+        defaults: { corridors: true, assistV: false, attackZones: true, defZones: false, pressLine: false, restDefense: true, opponents: false },
+        home: {
+          1:  { x: 340, y: 905 },
+          2:  { x: 580, y: 700 },
+          3:  { x: 100, y: 700 },
+          4:  { x: 435, y: 785 },
+          5:  { x: 245, y: 785 },
+          6:  { x: 340, y: 635 },
+          7:  { x: 455, y: 505 },
+          8:  { x: 225, y: 505 },
+          9:  { x: 595, y: 370 },
+          10: { x: 340, y: 310 },
+          11: { x: 85,  y: 370 }
+        },
+        opponents: {
+          1:  { x: 340, y: 55 },
+          2:  { x: 120, y: 270 },
+          3:  { x: 560, y: 270 },
+          4:  { x: 265, y: 265 },
+          5:  { x: 415, y: 265 },
+          6:  { x: 290, y: 400 },
+          7:  { x: 130, y: 465 },
+          8:  { x: 390, y: 400 },
+          9:  { x: 275, y: 605 },
+          10: { x: 405, y: 605 },
+          11: { x: 550, y: 465 }
+        },
+        ball: { x: 275, y: 765 },
+        restIds: [4, 5, 6],
+        restLabel: 'KONTRINGSSKYDD: MB + DM'
+      },
+      established: {
+        defaultView: 'off',
+        defaults: { corridors: true, assistV: false, attackZones: true, defZones: false, pressLine: false, restDefense: true, opponents: false },
+        home: {
+          1:  { x: 340, y: 535 },
+          2:  { x: 560, y: 290 },
+          3:  { x: 225, y: 415 },
+          4:  { x: 425, y: 450 },
+          5:  { x: 295, y: 450 },
+          6:  { x: 360, y: 345 },
+          7:  { x: 460, y: 235 },
+          8:  { x: 215, y: 235 },
+          9:  { x: 585, y: 155 },
+          10: { x: 340, y: 135 },
+          11: { x: 95,  y: 155 }
+        },
+        opponents: {
+          1:  { x: 340, y: 48 },
+          2:  { x: 195, y: 135 },
+          3:  { x: 485, y: 135 },
+          4:  { x: 295, y: 120 },
+          5:  { x: 385, y: 120 },
+          6:  { x: 295, y: 215 },
+          7:  { x: 170, y: 225 },
+          8:  { x: 385, y: 215 },
+          9:  { x: 510, y: 225 },
+          10: { x: 310, y: 315 },
+          11: { x: 380, y: 315 }
+        },
+        ball: { x: 118, y: 155 },
+        restIds: [2, 3, 4, 5, 6],
+        restLabel: 'KONTRINGSSKYDD: BACKLINJE + DM'
+      },
+      ktagm: {
+        defaultView: 'off',
+        defaults: { corridors: true, assistV: false, attackZones: true, defZones: false, pressLine: false, restDefense: true, opponents: true },
+        home: {
+          1:  { x: 340, y: 535 },
+          2:  { x: 545, y: 270 },
+          3:  { x: 175, y: 265 },
+          4:  { x: 415, y: 395 },
+          5:  { x: 265, y: 395 },
+          6:  { x: 315, y: 290 },
+          7:  { x: 415, y: 185 },
+          8:  { x: 245, y: 175 },
+          9:  { x: 495, y: 125 },
+          10: { x: 340, y: 95 },
+          11: { x: 185, y: 105 }
+        },
+        opponents: {
+          1:  { x: 340, y: 42 },
+          2:  { x: 210, y: 110 },
+          3:  { x: 470, y: 110 },
+          4:  { x: 300, y: 100 },
+          5:  { x: 385, y: 100 },
+          6:  { x: 295, y: 195 },
+          7:  { x: 165, y: 175 },
+          8:  { x: 390, y: 195 },
+          9:  { x: 500, y: 175 },
+          10: { x: 310, y: 290 },
+          11: { x: 385, y: 290 }
+        },
+        ball: { x: 192, y: 92 },
+        restIds: [2, 3, 4, 5, 6],
+        restLabel: 'KONTRINGSSKYDD: BACKLINJE + DM'
+      },
+      off_trans: {
+        defaultView: 'full',
+        defaults: { corridors: true, assistV: false, attackZones: false, defZones: false, pressLine: false, restDefense: true, opponents: true },
+        home: {
+          1:  { x: 340, y: 890 },
+          2:  { x: 530, y: 650 },
+          3:  { x: 150, y: 650 },
+          4:  { x: 410, y: 710 },
+          5:  { x: 270, y: 710 },
+          6:  { x: 340, y: 560 },
+          7:  { x: 465, y: 465 },
+          8:  { x: 215, y: 465 },
+          9:  { x: 565, y: 310 },
+          10: { x: 340, y: 255 },
+          11: { x: 115, y: 310 }
+        },
+        opponents: {
+          1:  { x: 340, y: 60 },
+          2:  { x: 145, y: 325 },
+          3:  { x: 535, y: 325 },
+          4:  { x: 275, y: 295 },
+          5:  { x: 405, y: 295 },
+          6:  { x: 300, y: 475 },
+          7:  { x: 155, y: 560 },
+          8:  { x: 385, y: 475 },
+          9:  { x: 515, y: 555 },
+          10: { x: 320, y: 660 },
+          11: { x: 405, y: 660 }
+        },
+        ball: { x: 358, y: 548 },
+        restIds: [4, 5, 6],
+        restLabel: 'BALANS: MB + DM'
+      },
+      def_trans: {
+        defaultView: 'full',
+        defaults: { corridors: true, assistV: false, attackZones: false, defZones: true, pressLine: false, restDefense: false, opponents: true },
+        home: {
+          1:  { x: 340, y: 895 },
+          2:  { x: 530, y: 545 },
+          3:  { x: 150, y: 545 },
+          4:  { x: 420, y: 600 },
+          5:  { x: 260, y: 600 },
+          6:  { x: 340, y: 470 },
+          7:  { x: 430, y: 365 },
+          8:  { x: 250, y: 365 },
+          9:  { x: 550, y: 275 },
+          10: { x: 340, y: 235 },
+          11: { x: 130, y: 275 }
+        },
+        opponents: {
+          1:  { x: 340, y: 58 },
+          2:  { x: 125, y: 260 },
+          3:  { x: 555, y: 260 },
+          4:  { x: 260, y: 265 },
+          5:  { x: 420, y: 265 },
+          6:  { x: 310, y: 410 },
+          7:  { x: 150, y: 455 },
+          8:  { x: 395, y: 410 },
+          9:  { x: 525, y: 465 },
+          10: { x: 325, y: 545 },
+          11: { x: 400, y: 560 }
+        },
+        ball: { x: 325, y: 410 },
+        restIds: [4, 5, 6],
+        restLabel: 'STÄNG CENTRALA YTOR'
+      },
+      fspu: {
+        defaultView: 'full',
+        defaults: { corridors: true, assistV: false, attackZones: false, defZones: false, pressLine: true, restDefense: false, opponents: true },
+        home: {
+          1:  { x: 340, y: 895 },
+          2:  { x: 520, y: 650 },
+          3:  { x: 160, y: 650 },
+          4:  { x: 405, y: 660 },
+          5:  { x: 275, y: 660 },
+          6:  { x: 340, y: 535 },
+          7:  { x: 445, y: 460 },
+          8:  { x: 235, y: 460 },
+          9:  { x: 520, y: 380 },
+          10: { x: 340, y: 350 },
+          11: { x: 160, y: 380 }
+        },
+        opponents: {
+          1:  { x: 340, y: 55 },
+          2:  { x: 575, y: 295 },
+          3:  { x: 105, y: 295 },
+          4:  { x: 430, y: 215 },
+          5:  { x: 250, y: 215 },
+          6:  { x: 340, y: 320 },
+          7:  { x: 470, y: 405 },
+          8:  { x: 210, y: 405 },
+          9:  { x: 590, y: 520 },
+          10: { x: 340, y: 555 },
+          11: { x: 90,  y: 520 }
+        },
+        ball: { x: 268, y: 215 },
+        restIds: [2, 3, 4, 5],
+        restLabel: 'BACKLINJE'
+      },
+      fora: {
+        defaultView: 'def',
+        defaults: { corridors: true, assistV: false, attackZones: false, defZones: true, pressLine: false, restDefense: false, opponents: true },
+        home: {
+          1:  { x: 340, y: 905 },
+          2:  { x: 480, y: 830 },
+          3:  { x: 200, y: 830 },
+          4:  { x: 390, y: 840 },
+          5:  { x: 290, y: 840 },
+          6:  { x: 340, y: 765 },
+          7:  { x: 455, y: 715 },
+          8:  { x: 225, y: 715 },
+          9:  { x: 530, y: 625 },
+          10: { x: 340, y: 590 },
+          11: { x: 150, y: 625 }
+        },
+        opponents: {
+          1:  { x: 340, y: 440 },
+          2:  { x: 590, y: 560 },
+          3:  { x: 90,  y: 560 },
+          4:  { x: 440, y: 525 },
+          5:  { x: 240, y: 525 },
+          6:  { x: 340, y: 645 },
+          7:  { x: 495, y: 760 },
+          8:  { x: 185, y: 760 },
+          9:  { x: 575, y: 835 },
+          10: { x: 350, y: 800 },
+          11: { x: 280, y: 805 }
+        },
+        ball: { x: 168, y: 775 },
+        restIds: [2, 3, 4, 5, 6],
+        restLabel: 'SKYDDA GOLDEN ZONE'
+      }
+    };
+
+    const PHASE_INFO = {
+      buildup: {
+        title: 'SPU – Speluppbyggnad (1-4-1:2-3)',
+        items: [
+          '• <strong>Spelkontroll & trygghet:</strong> Kortpassningsspel med mod att aktivera centrala spelare (6:a & CM) och tydliga spelvinklar.',
+          '• <strong>Spelvändning via 6:a/MB/MV:</strong> Låser motståndaren en sida vänder vi lugnt via sittande 6:a, MB eller MV.',
+          '• <strong>Kontringsskydd:</strong> MB + 6:a bildar ett kontringsskydd bakom bollhållaren så att vi vågar spela även i ytor med risk.'
+        ]
+      },
+      established: {
+        title: 'Etablering (Offensiv planhalva)',
+        items: [
+          '• <strong>Kontringsskydd:</strong> Backlinje (inkl. indragen ytterback) + sittande 6:a stänger centrala ytor bakom bollen.',
+          '• <strong>Mod genom trygghet:</strong> Tydlig positionell balans ger offensiva spelare trygghet att utmana och slå avgörande passningar.',
+          '• <strong>Assistytor & Golden Zone:</strong> Manipulera motståndaren för att nå assistytan och avsluta i Golden Zone.'
+        ]
+      },
+      ktagm: {
+        title: 'KTAGM – Komma till avslut & göra mål',
+        items: [
+          '• <strong>Prio 1 & 2 i assistytan:</strong> Rakt inspel mellan MV och backlinje, i andra hand cut-back till Golden Zone.',
+          '• <strong>Roller i boxen:</strong> Forward centralt mot mål, bortre ytter mot bortre yta, bortre CM redo för cut-back.',
+          '• <strong>Understöd:</strong> Närmsta CM & YB säkrar bollinnehav och återerövring på bollsida.'
+        ]
+      },
+      off_trans: {
+        title: 'Offensiv omställning',
+        items: [
+          '• <strong>Säkra först – gå rakt vid läge:</strong> Kontrollera första passningen om motståndaren är samlad.',
+          '• <strong>När vi går rakt:</strong> Rättvänd bollhållare med tydlig obalans eller öppen yta bakom motståndarens backlinje.',
+          '• <strong>Balans:</strong> Behåll struktur bakom bollen så att inte ett bolltapp blir ett baklängesmål.'
+        ]
+      },
+      def_trans: {
+        title: 'Defensiv omställning (Återerövring)',
+        items: [
+          '• <strong>Direkt återerövring:</strong> När vi har numerär styrka och närhet till boll i etableringsfasen.',
+          '• <strong>Snabb omställning till form:</strong> Saknas närhet, eller spelar motståndaren ur pressen, stänger vi centralt och retirerar.',
+          '• <strong>Fyll på bakifrån och fram:</strong> Viktigaste centrala ytorna fylls först.'
+        ]
+      },
+      fspu: {
+        title: 'FSPU – Förhindra speluppbyggnad',
+        items: [
+          '• <strong>Positionsförsvar:</strong> Laget håller ihop i 3–3,5 zoner i sidled med korta avstånd.',
+          '• <strong>Press & understöd:</strong> Ingen kliver ensam utan tydligt understöd bakom sig.',
+          '• <strong>Pressutlösare:</strong> Boll över presslinje, felvänd mottagning eller lös passning från motståndare.'
+        ]
+      },
+      fora: {
+        title: 'FORA – Förhindra och rädda avslut',
+        items: [
+          '• <strong>Numerärt övertag i Golden Zone:</strong> Fler spelare än motståndaren i de farligaste centrala ytorna.',
+          '• <strong>Ytterback 1v1:</strong> Styr motståndaren utåt och neråt mot sidlinjen för att försvåra inspel.',
+          '• <strong>Tydliga roller centralt:</strong> Skydda central yta och cut-back-zonen framför straffområdeslinjen.'
+        ]
+      }
+    };
+
+    const COLOR_THEMES = [
+      { name: 'Grön/Vit',  fill: '#16a34a', stroke: '#ffffff', text: '#ffffff', badgeClass: 'bg-emerald-600' },
+      { name: 'Vit/Grön',  fill: '#ffffff', stroke: '#14532d', text: '#0f172a', badgeClass: 'bg-slate-100' },
+      { name: 'Röd/Vit',   fill: '#dc2626', stroke: '#ffffff', text: '#ffffff', badgeClass: 'bg-red-600' },
+      { name: 'Blå/Vit',   fill: '#2563eb', stroke: '#ffffff', text: '#ffffff', badgeClass: 'bg-blue-600' },
+      { name: 'Svart/Vit', fill: '#0f172a', stroke: '#ffffff', text: '#ffffff', badgeClass: 'bg-slate-900' }
+    ];
+
+    function deepClone(obj) {
+      return JSON.parse(JSON.stringify(obj));
+    }
+
+    // Skapa sparat tillstånd per flik (positioner, vy, lager & ritade linjer)
+    function initTabStates() {
+      const states = {};
+      for (const key of Object.keys(PRESETS)) {
+        const p = PRESETS[key];
+        states[key] = {
+          view: p.defaultView,
+          home: deepClone(p.home),
+          opponents: deepClone(p.opponents),
+          ball: deepClone(p.ball),
+          layers: deepClone(p.defaults),
+          lines: []
+        };
+      }
+      return states;
+    }
+
+    let tabStates = initTabStates();
+    let currentPhase = 'buildup';
+    let currentThemeIdx = 0;
+
+    // Ritverktygets tillstånd
+    let toolMode = 'move'; // 'move' | 'draw'
+    let lineDashed = false;
+    let lineArrow = true;
+    let lineColor = '#ffffff';
+    let drawingLine = null; // { x1, y1, x2, y2 }
+
+    // DOM-element
+    const svg = document.getElementById('pitch-svg');
+    const layerHome = document.getElementById('layer-home');
+    const layerOpponents = document.getElementById('layer-opponents');
+    const layerBall = document.getElementById('layer-ball');
+    const layerLines = document.getElementById('layer-lines');
+    const layerLinePreview = document.getElementById('layer-line-preview');
+    const layerCorridors = document.getElementById('layer-corridors');
+    const layerAssistV = document.getElementById('layer-assist-v');
+    const layerAttackZones = document.getElementById('layer-attack-zones');
+    const layerDefZones = document.getElementById('layer-def-zones');
+    const layerPressLine = document.getElementById('layer-press-line');
+    const layerRestDefense = document.getElementById('layer-rest-defense');
+    const restPoly = document.getElementById('rest-defense-poly');
+    const restLabel = document.getElementById('rest-defense-label');
+
+    const phaseBtns = document.querySelectorAll('.phase-btn');
+    const viewBtns = document.querySelectorAll('.view-btn');
+    const btnReset = document.getElementById('btn-reset');
+    const btnColor = document.getElementById('btn-color');
+    const btnExport = document.getElementById('btn-export');
+    const colorSwatch = document.getElementById('color-swatch');
+    const colorName = document.getElementById('color-name');
+    const badgeClub = document.getElementById('badge-club');
+
+    const toolMoveBtn = document.getElementById('tool-move');
+    const toolDrawBtn = document.getElementById('tool-draw');
+    const lineSolidBtn = document.getElementById('line-solid');
+    const lineDashedBtn = document.getElementById('line-dashed');
+    const lineArrowBtn = document.getElementById('line-arrow');
+    const colorDots = document.querySelectorAll('.color-dot');
+    const btnUndoLine = document.getElementById('btn-undo-line');
+    const btnClearLines = document.getElementById('btn-clear-lines');
+
+    const chkCorridors = document.getElementById('chk-corridors');
+    const chkAssistV = document.getElementById('chk-assist-v');
+    const chkAttackZones = document.getElementById('chk-attack-zones');
+    const chkDefZones = document.getElementById('chk-def-zones');
+    const chkPressLine = document.getElementById('chk-press-line');
+    const chkRestDefense = document.getElementById('chk-rest-defense');
+    const chkOpponents = document.getElementById('chk-opponents');
+
+    const infoTitle = document.getElementById('info-title');
+    const infoList = document.getElementById('info-list');
+    const toast = document.getElementById('toast');
+
+    function showToast(msg) {
+      toast.textContent = msg;
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 2400);
+    }
+
+    function createSvgEl(tag, attrs = {}) {
+      const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+      for (const [k, v] of Object.entries(attrs)) {
+        el.setAttribute(k, v);
+      }
+      return el;
+    }
+
+    function updateRestDefense() {
+      const state = tabStates[currentPhase];
+      const preset = PRESETS[currentPhase];
+      const pts = preset.restIds.map(id => state.home[id]);
+      const cx = pts.reduce((s, p) => s + p.x, 0) / pts.length;
+      const cy = pts.reduce((s, p) => s + p.y, 0) / pts.length;
+      pts.sort((a, b) => Math.atan2(a.y - cy, a.x - cx) - Math.atan2(b.y - cy, b.x - cx));
+      restPoly.setAttribute('points', pts.map(p => `${p.x},${p.y}`).join(' '));
+      restLabel.setAttribute('x', cx);
+      restLabel.setAttribute('y', cy + 4);
+      restLabel.textContent = preset.restLabel;
+    }
+
+    function syncLayerCheckboxes() {
+      const l = tabStates[currentPhase].layers;
+      chkCorridors.checked = l.corridors;
+      chkAssistV.checked = l.assistV;
+      chkAttackZones.checked = l.attackZones;
+      chkDefZones.checked = l.defZones;
+      chkPressLine.checked = l.pressLine;
+      chkRestDefense.checked = l.restDefense;
+      chkOpponents.checked = l.opponents;
+
+      layerCorridors.style.display = l.corridors ? 'block' : 'none';
+      layerAssistV.style.display = l.assistV ? 'block' : 'none';
+      layerAttackZones.style.display = (!l.assistV && l.attackZones) ? 'block' : 'none';
+      layerDefZones.style.display = l.defZones ? 'block' : 'none';
+      layerPressLine.style.display = l.pressLine ? 'block' : 'none';
+      layerRestDefense.style.display = l.restDefense ? 'block' : 'none';
+      layerOpponents.style.display = l.opponents ? 'block' : 'none';
+    }
+
+    function renderLines() {
+      layerLines.innerHTML = '';
+      const lines = tabStates[currentPhase].lines;
+      lines.forEach((ln, idx) => {
+        const el = createSvgEl('line', {
+          class: 'drawn-line',
+          x1: ln.x1, y1: ln.y1, x2: ln.x2, y2: ln.y2,
+          stroke: ln.color,
+          'stroke-width': '3.5',
+          'stroke-linecap': 'round'
+        });
+        if (ln.dashed) el.setAttribute('stroke-dasharray', '10,8');
+        if (ln.arrow) el.setAttribute('marker-end', `url(#arrow-${ln.color.replace('#', '')})`);
+        el.setAttribute('title', 'Klicka för att ta bort linje');
+        el.addEventListener('click', (e) => {
+          if (toolMode === 'draw') {
+            e.stopPropagation();
+            tabStates[currentPhase].lines.splice(idx, 1);
+            renderLines();
+            showToast('Linje borttagen');
+          }
+        });
+        layerLines.appendChild(el);
+      });
+    }
+
+    function renderAll() {
+      const state = tabStates[currentPhase];
+      const theme = COLOR_THEMES[currentThemeIdx];
+
+      svg.setAttribute('viewBox', VIEW_BOXES[state.view]);
+      viewBtns.forEach(b => b.classList.toggle('active', b.dataset.view === state.view));
+
+      // Hemmaspelare
+      layerHome.innerHTML = '';
+      HOME_ROLES.forEach(p => {
+        const pos = state.home[p.id];
+        const g = createSvgEl('g', {
+          class: 'draggable',
+          'data-group': 'home',
+          'data-id': p.id,
+          transform: `translate(${pos.x}, ${pos.y})`,
+          filter: 'url(#token-shadow)'
+        });
+        g.appendChild(createSvgEl('circle', {
+          class: 'player-circle',
+          r: '19',
+          fill: p.id === 1 ? '#0f172a' : theme.fill,
+          stroke: p.id === 1 ? '#38bdf8' : theme.stroke,
+          'stroke-width': '2.5'
+        }));
+        const txtNum = createSvgEl('text', {
+          y: '4', 'font-family': 'Inter, sans-serif', 'font-size': '13', 'font-weight': '800',
+          fill: p.id === 1 ? '#e0f2fe' : theme.text, 'text-anchor': 'middle', 'pointer-events': 'none'
+        });
+        txtNum.textContent = p.num;
+        g.appendChild(txtNum);
+
+        g.appendChild(createSvgEl('rect', {
+          x: '-17', y: '17', width: '34', height: '13', rx: '6.5',
+          fill: 'rgba(15,23,42,0.88)', stroke: 'rgba(255,255,255,0.28)', 'stroke-width': '0.8'
+        }));
+        const txtRole = createSvgEl('text', {
+          y: '26.5', 'font-family': 'Inter, sans-serif', 'font-size': '8.5', 'font-weight': '700',
+          fill: '#f8fafc', 'text-anchor': 'middle', 'pointer-events': 'none'
+        });
+        txtRole.textContent = p.role;
+        g.appendChild(txtRole);
+
+        layerHome.appendChild(g);
+      });
+
+      // Motståndare
+      layerOpponents.innerHTML = '';
+      for (let i = 1; i <= 11; i++) {
+        const pos = state.opponents[i];
+        const g = createSvgEl('g', {
+          class: 'draggable',
+          'data-group': 'opponents',
+          'data-id': i,
+          transform: `translate(${pos.x}, ${pos.y})`,
+          filter: 'url(#token-shadow)'
+        });
+        g.appendChild(createSvgEl('circle', { r: '16', fill: '#facc15', stroke: '#1e293b', 'stroke-width': '2' }));
+        const txt = createSvgEl('text', {
+          y: '4.5', 'font-family': 'Inter, sans-serif', 'font-size': '11.5', 'font-weight': '800',
+          fill: '#0f172a', 'text-anchor': 'middle', 'pointer-events': 'none'
+        });
+        txt.textContent = String(i);
+        g.appendChild(txt);
+        layerOpponents.appendChild(g);
+      }
+
+      // Boll
+      layerBall.innerHTML = '';
+      const bPos = state.ball;
+      const bg = createSvgEl('g', {
+        class: 'draggable',
+        'data-group': 'ball',
+        'data-id': 'ball',
+        transform: `translate(${bPos.x}, ${bPos.y})`,
+        filter: 'url(#token-shadow)'
+      });
+      bg.appendChild(createSvgEl('circle', { r: '10', fill: '#ffffff', stroke: '#0f172a', 'stroke-width': '1.8' }));
+      bg.appendChild(createSvgEl('polygon', { points: '0,-4.5 4.2,-1.4 2.6,3.6 -2.6,3.6 -4.2,-1.4', fill: '#0f172a' }));
+      layerBall.appendChild(bg);
+
+      syncLayerCheckboxes();
+      renderLines();
+      updateRestDefense();
+
+      const info = PHASE_INFO[currentPhase];
+      infoTitle.textContent = info.title;
+      infoList.innerHTML = info.items.map(item => `<li>${item}</li>`).join('');
+    }
+
+    // =========================================================================
+    // INTERAKTION: Flytta pluttar & Rita linjer
+    // =========================================================================
+    let activeDrag = null;
+
+    function getSvgPoint(evt) {
+      const pt = svg.createSVGPoint();
+      pt.x = evt.clientX;
+      pt.y = evt.clientY;
+      return pt.matrixTransform(svg.getScreenCTM().inverse());
+    }
+
+    svg.addEventListener('pointerdown', (e) => {
+      const p = getSvgPoint(e);
+
+      if (toolMode === 'draw') {
+        if (e.target.classList && e.target.classList.contains('drawn-line')) return;
+        e.preventDefault();
+        drawingLine = { x1: p.x, y1: p.y, x2: p.x, y2: p.y };
+        svg.setPointerCapture(e.pointerId);
+        return;
+      }
+
+      const target = e.target.closest('.draggable');
+      if (!target) return;
+      e.preventDefault();
+      const group = target.getAttribute('data-group');
+      const id = target.getAttribute('data-id');
+      const currentPos = group === 'ball'
+        ? tabStates[currentPhase].ball
+        : tabStates[currentPhase][group][id];
+
+      activeDrag = { el: target, group, id, offsetX: currentPos.x - p.x, offsetY: currentPos.y - p.y };
+      target.classList.add('dragging');
+      target.setPointerCapture(e.pointerId);
+    });
+
+    svg.addEventListener('pointermove', (e) => {
+      const p = getSvgPoint(e);
+
+      if (toolMode === 'draw' && drawingLine) {
+        e.preventDefault();
+        drawingLine.x2 = p.x;
+        drawingLine.y2 = p.y;
+        layerLinePreview.innerHTML = '';
+        const prev = createSvgEl('line', {
+          x1: drawingLine.x1, y1: drawingLine.y1, x2: drawingLine.x2, y2: drawingLine.y2,
+          stroke: lineColor, 'stroke-width': '3.5', 'stroke-linecap': 'round', opacity: '0.85'
+        });
+        if (lineDashed) prev.setAttribute('stroke-dasharray', '10,8');
+        if (lineArrow) prev.setAttribute('marker-end', `url(#arrow-${lineColor.replace('#', '')})`);
+        layerLinePreview.appendChild(prev);
+        return;
+      }
+
+      if (!activeDrag) return;
+      e.preventDefault();
+      const nx = Math.max(18, Math.min(662, p.x + activeDrag.offsetX));
+      const ny = Math.max(18, Math.min(942, p.y + activeDrag.offsetY));
+
+      if (activeDrag.group === 'ball') {
+        tabStates[currentPhase].ball = { x: nx, y: ny };
+      } else {
+        tabStates[currentPhase][activeDrag.group][activeDrag.id] = { x: nx, y: ny };
+      }
+      activeDrag.el.setAttribute('transform', `translate(${nx}, ${ny})`);
+
+      if (activeDrag.group === 'home' && PRESETS[currentPhase].restIds.includes(Number(activeDrag.id))) {
+        updateRestDefense();
+      }
+    });
+
+    function endPointer() {
+      if (toolMode === 'draw' && drawingLine) {
+        const dist = Math.hypot(drawingLine.x2 - drawingLine.x1, drawingLine.y2 - drawingLine.y1);
+        if (dist > 12) {
+          tabStates[currentPhase].lines.push({
+            x1: drawingLine.x1, y1: drawingLine.y1, x2: drawingLine.x2, y2: drawingLine.y2,
+            color: lineColor, dashed: lineDashed, arrow: lineArrow
+          });
+          renderLines();
+        }
+        drawingLine = null;
+        layerLinePreview.innerHTML = '';
+      }
+      if (activeDrag) {
+        activeDrag.el.classList.remove('dragging');
+        activeDrag = null;
+      }
+    }
+    svg.addEventListener('pointerup', endPointer);
+    svg.addEventListener('pointercancel', endPointer);
+
+    // =========================================================================
+    // KONTROLLER & KNAPPAR
+    // =========================================================================
+    phaseBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        currentPhase = btn.dataset.phase;
+        phaseBtns.forEach(b => {
+          const active = b.dataset.phase === currentPhase;
+          b.classList.toggle('active', active);
+          b.classList.toggle('text-slate-300', !active);
+        });
+        renderAll();
+      });
+    });
+
+    viewBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        tabStates[currentPhase].view = btn.dataset.view;
+        svg.setAttribute('viewBox', VIEW_BOXES[btn.dataset.view]);
+        viewBtns.forEach(b => b.classList.toggle('active', b === btn));
+      });
+    });
+
+    // Ritverktygs-kontroller
+    toolMoveBtn.addEventListener('click', () => {
+      toolMode = 'move';
+      toolMoveBtn.classList.add('active');
+      toolDrawBtn.classList.remove('active');
+      svg.classList.remove('draw-mode');
+    });
+    toolDrawBtn.addEventListener('click', () => {
+      toolMode = 'draw';
+      toolDrawBtn.classList.add('active');
+      toolMoveBtn.classList.remove('active');
+      svg.classList.add('draw-mode');
+    });
+    lineSolidBtn.addEventListener('click', () => {
+      lineDashed = false;
+      lineSolidBtn.classList.add('active');
+      lineDashedBtn.classList.remove('active');
+    });
+    lineDashedBtn.addEventListener('click', () => {
+      lineDashed = true;
+      lineDashedBtn.classList.add('active');
+      lineSolidBtn.classList.remove('active');
+    });
+    lineArrowBtn.addEventListener('click', () => {
+      lineArrow = !lineArrow;
+      lineArrowBtn.classList.toggle('active', lineArrow);
+    });
+    colorDots.forEach(dot => {
+      dot.addEventListener('click', () => {
+        lineColor = dot.dataset.lcolor;
+        colorDots.forEach(d => d.classList.toggle('active', d === dot));
+      });
+    });
+    btnUndoLine.addEventListener('click', () => {
+      if (tabStates[currentPhase].lines.length > 0) {
+        tabStates[currentPhase].lines.pop();
+        renderLines();
+      }
+    });
+    btnClearLines.addEventListener('click', () => {
+      tabStates[currentPhase].lines = [];
+      renderLines();
+      showToast('Linjer rensade för denna flik');
+    });
+
+    // Återställ flik
+    btnReset.addEventListener('click', () => {
+      const p = PRESETS[currentPhase];
+      tabStates[currentPhase] = {
+        view: p.defaultView,
+        home: deepClone(p.home),
+        opponents: deepClone(p.opponents),
+        ball: deepClone(p.ball),
+        layers: deepClone(p.defaults),
+        lines: []
+      };
+      renderAll();
+      showToast('Fliken återställd till utgångsläget');
+    });
+
+    // Färgtema på pluttar
+    btnColor.addEventListener('click', () => {
+      currentThemeIdx = (currentThemeIdx + 1) % COLOR_THEMES.length;
+      const theme = COLOR_THEMES[currentThemeIdx];
+      colorName.textContent = theme.name;
+      colorSwatch.style.backgroundColor = theme.fill;
+      colorSwatch.style.borderColor = theme.stroke;
+      badgeClub.className = `inline-flex items-center justify-center w-8 h-8 rounded-lg ${theme.badgeClass} text-white font-extrabold text-xs tracking-tight shadow-md`;
+      renderAll();
+    });
+
+    // Zoner toggles (sparas per flik)
+    chkCorridors.addEventListener('change', (e) => {
+      tabStates[currentPhase].layers.corridors = e.target.checked;
+      syncLayerCheckboxes();
+    });
+    chkAssistV.addEventListener('change', (e) => {
+      tabStates[currentPhase].layers.assistV = e.target.checked;
+      syncLayerCheckboxes();
+    });
+    chkAttackZones.addEventListener('change', (e) => {
+      tabStates[currentPhase].layers.attackZones = e.target.checked;
+      syncLayerCheckboxes();
+    });
+    chkDefZones.addEventListener('change', (e) => {
+      tabStates[currentPhase].layers.defZones = e.target.checked;
+      syncLayerCheckboxes();
+    });
+    chkPressLine.addEventListener('change', (e) => {
+      tabStates[currentPhase].layers.pressLine = e.target.checked;
+      syncLayerCheckboxes();
+    });
+    chkRestDefense.addEventListener('change', (e) => {
+      tabStates[currentPhase].layers.restDefense = e.target.checked;
+      syncLayerCheckboxes();
+    });
+    chkOpponents.addEventListener('change', (e) => {
+      tabStates[currentPhase].layers.opponents = e.target.checked;
+      syncLayerCheckboxes();
+    });
+
+    // Export till PNG via Canvas
+    btnExport.addEventListener('click', () => {
+      try {
+        const vb = svg.getAttribute('viewBox').split(' ').map(Number);
+        const w = vb[2];
+        const h = vb[3];
+        const scale = 2;
+
+        const serializer = new XMLSerializer();
+        const svgStr = serializer.serializeToString(svg);
+        const svgBlob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
+        const url = URL.createObjectURL(svgBlob);
+
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = w * scale;
+          canvas.height = h * scale;
+          const ctx = canvas.getContext('2d');
+          ctx.scale(scale, scale);
+          ctx.drawImage(img, 0, 0, w, h);
+          URL.revokeObjectURL(url);
+
+          const pngUrl = canvas.toDataURL('image/png');
+          const a = document.createElement('a');
+          a.href = pngUrl;
+          a.download = `VDIF-2027-${currentPhase}.png`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          showToast('Bild sparad som PNG!');
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(url);
+          showToast('Kunde inte exportera – ta gärna en skärmdump istället.');
+        };
+        img.src = url;
+      } catch (err) {
+        showToast('Kunde inte exportera – ta gärna en skärmdump istället.');
+      }
+    });
+
+    // Start
+    window.addEventListener('DOMContentLoaded', () => {
+      renderAll();
+    });
+  </script>
+</body>
+</html>
