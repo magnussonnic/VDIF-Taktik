@@ -61,11 +61,22 @@
     }
 
     /* Ritade linjer */
-    .drawn-line {
+    .drawn-line, .drawn-rect {
       cursor: pointer;
     }
-    .drawn-line:hover {
+    .drawn-line:hover, .drawn-rect:hover {
       opacity: 0.72;
+    }
+
+    /* Slide-knappar för animering */
+    .slide-btn {
+      transition: all 0.14s ease;
+    }
+    .slide-btn.active {
+      background: #0284c7;
+      color: #fff;
+      border-color: #38bdf8;
+      box-shadow: 0 0 0 1px rgba(56,189,248,0.35);
     }
 
     /* Flikar & toggle-knappar */
@@ -169,10 +180,10 @@
         </button>
         <span class="hidden sm:inline-block w-px h-5 bg-slate-700 mx-0.5"></span>
         <button data-phase="off_trans" class="phase-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white border border-transparent">
-          Off. Omställning
+          Off. Omst.
         </button>
         <button data-phase="def_trans" class="phase-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white border border-transparent">
-          Def. Omställning
+          Def. Omst.
         </button>
         <span class="hidden sm:inline-block w-px h-5 bg-slate-700 mx-0.5"></span>
         <button data-phase="fspu" class="phase-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white border border-transparent">
@@ -184,68 +195,118 @@
       </div>
     </header>
 
-    <!-- Huvudlayout -->
+    <!-- Huvudgrid -->
     <main class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
 
-      <!-- Vänster / Mitten: Fotbollsplan + Ritverktyg -->
-      <section class="lg:col-span-8 flex flex-col gap-3">
+      <!-- Vänster: Verktygsrad + Plan -->
+      <section class="lg:col-span-8 flex flex-col items-center gap-2.5">
 
-        <!-- Vy-toggle & Ritverktyg ovanför planen -->
-        <div class="bg-slate-900/95 border border-slate-800 rounded-xl p-2.5 flex flex-col gap-2.5">
-          <!-- Rad 1: Vy / Zoom på planen -->
+        <!-- Verktygsrad ovanför planen -->
+        <div class="w-full max-w-[680px] bg-slate-900 border border-slate-800 rounded-xl p-2.5 flex flex-col gap-2">
+
+          <!-- Rad 1: Vy-toggle & Färg/Återställ -->
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex flex-wrap items-center gap-1.5">
+            <div class="flex flex-wrap items-center gap-1">
               <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">Vy:</span>
-              <button data-view="full" class="view-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-800 text-slate-300 border border-slate-700 hover:text-white transition">Helplan</button>
-              <button data-view="off" class="view-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-800 text-slate-300 border border-slate-700 hover:text-white transition">Offensiv halva</button>
-              <button data-view="mid" class="view-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-800 text-slate-300 border border-slate-700 hover:text-white transition">Mittzon</button>
-              <button data-view="def" class="view-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-800 text-slate-300 border border-slate-700 hover:text-white transition">Defensiv halva</button>
+              <button data-view="full" class="view-btn active px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-950 text-slate-300 border border-slate-700 transition">Helplan</button>
+              <button data-view="off" class="view-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-950 text-slate-300 border border-slate-700 transition">Offensiv</button>
+              <button data-view="mid" class="view-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-950 text-slate-300 border border-slate-700 transition">Mittzon</button>
+              <button data-view="def" class="view-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-950 text-slate-300 border border-slate-700 transition">Defensiv</button>
             </div>
+
             <div class="flex items-center gap-1.5">
               <button id="btn-color" class="px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-semibold border border-slate-700 transition flex items-center gap-1.5">
-                <span id="color-swatch" class="w-2.5 h-2.5 rounded-full bg-emerald-600 border border-white"></span>
-                <span id="color-name">Grön/Vit</span>
+                <span id="color-swatch" class="w-3 h-3 rounded-full inline-block border-2 border-white bg-emerald-600"></span>
+                <span id="color-name">Grön / Vit</span>
               </button>
-              <button id="btn-reset" class="px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-semibold border border-slate-700 transition">
+              <button id="btn-reset" class="px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-semibold border border-slate-700 transition" title="Återställ denna flik till utgångsläget">
                 ↺ Återställ flik
               </button>
             </div>
           </div>
 
-          <!-- Rad 2: Ritverktyg (Flytta vs Rita linje) -->
+          <!-- Rad 2: Ritverktyg (Flytta vs Rita linje / Rektangel) -->
           <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800">
             <div class="flex flex-wrap items-center gap-1.5">
               <button id="tool-move" class="tool-btn active px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-950 text-slate-300 border border-slate-700 transition">
-                ✋ Flytta pluttar
+                ✋ Flytta
               </button>
               <button id="tool-draw" class="tool-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-950 text-slate-300 border border-slate-700 transition">
-                ✎ Rita linje
+                ✎ Linje
+              </button>
+              <button id="tool-rect" class="tool-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-950 text-slate-300 border border-slate-700 transition">
+                ▭ Rektangel
               </button>
               <span class="hidden sm:inline-block w-px h-4 bg-slate-700 mx-0.5"></span>
-              <button id="line-solid" class="tool-btn active px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-950 text-slate-300 border border-slate-700 transition" title="Heldragen linje (passning / bollföring)">
-                ─── Heldragen
-              </button>
-              <button id="line-dashed" class="tool-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-950 text-slate-300 border border-slate-700 transition" title="Streckad linje (löpväg utan boll)">
-                - - - Streckad
-              </button>
-              <button id="line-arrow" class="tool-btn active px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-950 text-slate-300 border border-slate-700 transition" title="Slå på/av pilspets på slutet">
-                → Pil
-              </button>
+
+              <!-- Alternativ för Linje -->
+              <div id="opts-line" class="flex flex-wrap items-center gap-1.5">
+                <button id="line-solid" class="tool-btn active px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-950 text-slate-300 border border-slate-700 transition" title="Heldragen linje (passning / bollföring)">
+                  ─── Heldragen
+                </button>
+                <button id="line-dashed" class="tool-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-950 text-slate-300 border border-slate-700 transition" title="Streckad linje (löpväg utan boll)">
+                  - - - Streckad
+                </button>
+                <button id="line-arrow" class="tool-btn active px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-950 text-slate-300 border border-slate-700 transition" title="Slå på/av pilspets på slutet">
+                  → Pil
+                </button>
+              </div>
+
+              <!-- Alternativ för Rektangel -->
+              <div id="opts-rect" class="hidden flex-wrap items-center gap-1.5">
+                <button id="rect-filled" class="tool-btn active px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-950 text-slate-300 border border-slate-700 transition" title="Halvtransparent fylld yta">
+                  ■ Fylld
+                </button>
+                <button id="rect-outline" class="tool-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-950 text-slate-300 border border-slate-700 transition" title="Endast ram (icke fylld)">
+                  □ Icke fylld
+                </button>
+              </div>
             </div>
 
             <div class="flex items-center gap-2">
-              <!-- Linjefärger -->
+              <!-- Färger för linjer & rektanglar -->
               <div class="flex items-center gap-1.5 mr-1">
                 <button data-lcolor="#ffffff" class="color-dot active w-4 h-4 rounded-full bg-white border border-slate-500" title="Vit"></button>
                 <button data-lcolor="#facc15" class="color-dot w-4 h-4 rounded-full bg-yellow-400 border border-slate-500" title="Gul (passning / prio 1)"></button>
                 <button data-lcolor="#f87171" class="color-dot w-4 h-4 rounded-full bg-red-400 border border-slate-500" title="Röd (press / hot)"></button>
                 <button data-lcolor="#38bdf8" class="color-dot w-4 h-4 rounded-full bg-sky-400 border border-slate-500" title="Blå (säkring / försvar)"></button>
               </div>
-              <button id="btn-undo-line" class="px-2 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition" title="Ångra senaste linjen">
+              <button id="btn-undo-line" class="px-2 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition" title="Ångra senaste ritning">
                 ↶ Ångra
               </button>
-              <button id="btn-clear-lines" class="px-2 py-1 rounded-md bg-slate-800 hover:bg-rose-900/60 text-slate-200 hover:text-rose-200 text-xs font-semibold border border-slate-700 transition" title="Rensa alla linjer på denna flik">
-                🗑 Rensa linjer
+              <button id="btn-clear-lines" class="px-2 py-1 rounded-md bg-slate-800 hover:bg-rose-900/60 text-slate-200 hover:text-rose-200 text-xs font-semibold border border-slate-700 transition" title="Rensa alla linjer & rektanglar på denna flik">
+                🗑 Rensa
+              </button>
+            </div>
+          </div>
+
+          <!-- Rad 3: Animering / Slides (Keyframes) -->
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-0.5">Animering:</span>
+              <div id="slides-container" class="flex flex-wrap items-center gap-1"></div>
+              <button id="btn-add-slide" class="px-2 py-1 rounded-md bg-emerald-700/80 hover:bg-emerald-600 text-white text-xs font-semibold border border-emerald-500/50 transition" title="Kopiera nuvarande positioner till ett nytt steg">
+                + Steg
+              </button>
+              <button id="btn-del-slide" class="px-2 py-1 rounded-md bg-slate-800 hover:bg-rose-900/60 text-slate-300 hover:text-rose-200 text-xs font-semibold border border-slate-700 transition" title="Ta bort aktivt steg">
+                ✕
+              </button>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-1.5">
+              <select id="anim-speed" class="px-2 py-1 rounded-md bg-slate-950 text-slate-200 text-xs font-semibold border border-slate-700 focus:outline-none focus:border-sky-400" title="Uppspelningstempo">
+                <option value="1800">Långsam</option>
+                <option value="1100" selected>Normal</option>
+                <option value="650">Snabb</option>
+              </select>
+              <button id="btn-loop" class="tool-btn px-2 py-1 rounded-md text-xs font-semibold bg-slate-950 text-slate-300 border border-slate-700 transition" title="Loopa animeringen">
+                ↻ Loop
+              </button>
+              <button id="btn-play" class="px-3 py-1 rounded-md bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold border border-sky-400/50 shadow-sm transition flex items-center gap-1">
+                ▶ Spela
+              </button>
+              <button id="btn-export-video" class="px-2.5 py-1 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold border border-emerald-400/50 shadow-sm transition flex items-center gap-1" title="Spela in och ladda ner animeringen som videoklipp (.webm)">
+                🎥 Spara video
               </button>
             </div>
           </div>
@@ -307,12 +368,23 @@
               <rect x="148" y="20" width="384" height="148" />
               <rect x="248" y="20" width="184" height="52" />
               <circle cx="340" cy="128" r="3" fill="rgba(255,255,255,0.85)" />
-              <path d="M 272 168 A 76 76 0 0 0 408 168" />
+              <path d="M 266 168 A 92 92 0 0 0 414 168" />
               <!-- Defensivt straffområde -->
               <rect x="148" y="792" width="384" height="148" />
               <rect x="248" y="888" width="184" height="52" />
               <circle cx="340" cy="832" r="3" fill="rgba(255,255,255,0.85)" />
-              <path d="M 272 792 A 76 76 0 0 1 408 792" />
+              <path d="M 266 792 A 92 92 0 0 1 414 792" />
+              <!-- Målramar -->
+              <rect x="292" y="8" width="96" height="12" fill="rgba(255,255,255,0.22)" />
+              <rect x="292" y="940" width="96" height="12" fill="rgba(255,255,255,0.22)" />
+            </g>
+
+            <!-- Lager 3c: Presslinje (FSPU) – dragbar vertikalt -->
+            <g id="layer-press-line" class="draggable" data-group="pressLine" data-id="pressLine" style="display:none; cursor:ns-resize;" transform="translate(0, 435)">
+              <rect x="20" y="-14" width="640" height="28" fill="transparent" />
+              <line x1="20" y1="0" x2="660" y2="0" stroke="#f87171" stroke-width="2.5" stroke-dasharray="10,6" />
+              <rect x="275" y="-12" width="130" height="24" rx="6" fill="#991b1b" stroke="#fca5a5" stroke-width="1.2" />
+              <text x="340" y="4" font-family="Inter, sans-serif" font-size="10" font-weight="800" fill="#fef2f2" text-anchor="middle" pointer-events="none">⇅ PRESSLINJE</text>
             </g>
 
             <!-- Lager 2: 5 vertikala korridorer -->
@@ -412,8 +484,8 @@
                 <text x="596" y="218" font-size="8.5" fill="#bfdbfe">(OUTER)</text>
               </g>
             </g>
-
-            <!-- Lager 4c: Ritade linjer & pilar -->
+            <!-- Lager 4c: Ritade linjer, pilar & rektanglar -->
+            <g id="layer-rects"></g>
             <g id="layer-lines"></g>
             <g id="layer-line-preview"></g>
 
@@ -547,18 +619,19 @@
       buildup: {
         defaultView: 'full',
         defaults: { corridors: true, assistV: false, attackZones: true, defZones: false, pressLine: false, restDefense: true, opponents: false },
+        // 3-2-5 i speluppbyggnad: HB (2) + MBx2 (4,5) som 3-back, DM (6) + CM/VB som 2:a, och rotation VB/VCM/VY till vänster
         home: {
           1:  { x: 340, y: 905 },
-          2:  { x: 580, y: 700 },
-          3:  { x: 100, y: 700 },
-          4:  { x: 435, y: 785 },
-          5:  { x: 245, y: 785 },
-          6:  { x: 340, y: 635 },
-          7:  { x: 455, y: 505 },
-          8:  { x: 225, y: 505 },
-          9:  { x: 595, y: 370 },
-          10: { x: 340, y: 310 },
-          11: { x: 85,  y: 370 }
+          2:  { x: 505, y: 745 }, // HB i 3-backslinje
+          3:  { x: 185, y: 585 }, // VB i rotation / vänster inre korridor
+          4:  { x: 340, y: 765 }, // MB (central)
+          5:  { x: 175, y: 745 }, // MB (vänster)
+          6:  { x: 405, y: 605 }, // DM ("2:an" centralt)
+          7:  { x: 465, y: 390 }, // HCM i främre 5:an
+          8:  { x: 245, y: 405 }, // VCM i rotation / mellan linjerna
+          9:  { x: 595, y: 370 }, // HY (bredd höger)
+          10: { x: 340, y: 315 }, // CF (centralt hot)
+          11: { x: 85,  y: 370 }  // VY (bredd vänster, i rotation med VB & VCM)
         },
         opponents: {
           1:  { x: 340, y: 55 },
@@ -573,22 +646,22 @@
           10: { x: 405, y: 605 },
           11: { x: 550, y: 465 }
         },
-        ball: { x: 275, y: 765 },
-        restIds: [4, 5, 6],
-        restLabel: 'KONTRINGSSKYDD: MB + DM'
+        ball: { x: 405, y: 585 },
+        restIds: [2, 4, 5, 6],
+        restLabel: 'KONTRINGSSKYDD: MBx2, HB + DM'
       },
       established: {
         defaultView: 'off',
         defaults: { corridors: true, assistV: false, attackZones: true, defZones: false, pressLine: false, restDefense: true, opponents: false },
         home: {
           1:  { x: 340, y: 535 },
-          2:  { x: 560, y: 290 },
-          3:  { x: 225, y: 415 },
-          4:  { x: 425, y: 450 },
-          5:  { x: 295, y: 450 },
-          6:  { x: 360, y: 345 },
-          7:  { x: 460, y: 235 },
-          8:  { x: 215, y: 235 },
+          2:  { x: 495, y: 430 }, // HB i defensiva 4:an / kontringsskydd
+          3:  { x: 165, y: 295 }, // VB högt/redo för rotation
+          4:  { x: 340, y: 455 }, // MB
+          5:  { x: 205, y: 430 }, // MB
+          6:  { x: 345, y: 340 }, // DM i defensiva 4:an
+          7:  { x: 460, y: 225 },
+          8:  { x: 235, y: 225 },
           9:  { x: 585, y: 155 },
           10: { x: 340, y: 135 },
           11: { x: 95,  y: 155 }
@@ -606,20 +679,20 @@
           10: { x: 310, y: 315 },
           11: { x: 380, y: 315 }
         },
-        ball: { x: 118, y: 155 },
-        restIds: [2, 3, 4, 5, 6],
-        restLabel: 'KONTRINGSSKYDD: BACKLINJE + DM'
+        ball: { x: 345, y: 320 },
+        restIds: [2, 4, 5, 6],
+        restLabel: 'KONTRINGSSKYDD: MBx2, HB + DM'
       },
       ktagm: {
         defaultView: 'off',
         defaults: { corridors: true, assistV: false, attackZones: true, defZones: false, pressLine: false, restDefense: true, opponents: true },
         home: {
           1:  { x: 340, y: 535 },
-          2:  { x: 545, y: 270 },
+          2:  { x: 495, y: 400 },
           3:  { x: 175, y: 265 },
-          4:  { x: 415, y: 395 },
-          5:  { x: 265, y: 395 },
-          6:  { x: 315, y: 290 },
+          4:  { x: 350, y: 415 },
+          5:  { x: 220, y: 400 },
+          6:  { x: 325, y: 295 },
           7:  { x: 415, y: 185 },
           8:  { x: 245, y: 175 },
           9:  { x: 495, y: 125 },
@@ -640,24 +713,24 @@
           11: { x: 385, y: 290 }
         },
         ball: { x: 192, y: 92 },
-        restIds: [2, 3, 4, 5, 6],
-        restLabel: 'KONTRINGSSKYDD: BACKLINJE + DM'
+        restIds: [2, 4, 5, 6],
+        restLabel: 'KONTRINGSSKYDD: MBx2, HB + DM'
       },
       off_trans: {
         defaultView: 'full',
         defaults: { corridors: true, assistV: false, attackZones: false, defZones: false, pressLine: false, restDefense: true, opponents: true },
         home: {
           1:  { x: 340, y: 890 },
-          2:  { x: 530, y: 650 },
-          3:  { x: 150, y: 650 },
-          4:  { x: 410, y: 710 },
-          5:  { x: 270, y: 710 },
+          2:  { x: 505, y: 690 },
+          3:  { x: 145, y: 620 },
+          4:  { x: 390, y: 710 },
+          5:  { x: 255, y: 710 },
           6:  { x: 340, y: 560 },
-          7:  { x: 465, y: 465 },
-          8:  { x: 215, y: 465 },
-          9:  { x: 565, y: 310 },
-          10: { x: 340, y: 255 },
-          11: { x: 115, y: 310 }
+          7:  { x: 465, y: 475 },
+          8:  { x: 225, y: 475 },
+          9:  { x: 555, y: 365 },
+          10: { x: 340, y: 330 },
+          11: { x: 125, y: 365 }
         },
         opponents: {
           1:  { x: 340, y: 60 },
@@ -673,24 +746,24 @@
           11: { x: 405, y: 660 }
         },
         ball: { x: 358, y: 548 },
-        restIds: [4, 5, 6],
-        restLabel: 'BALANS: MB + DM'
+        restIds: [2, 4, 5, 6],
+        restLabel: 'KONTROLL & BALANS: MBx2, HB + DM'
       },
       def_trans: {
         defaultView: 'full',
-        defaults: { corridors: true, assistV: false, attackZones: false, defZones: true, pressLine: false, restDefense: false, opponents: true },
+        defaults: { corridors: true, assistV: false, attackZones: false, defZones: true, pressLine: false, restDefense: true, opponents: true },
         home: {
           1:  { x: 340, y: 895 },
-          2:  { x: 530, y: 545 },
-          3:  { x: 150, y: 545 },
-          4:  { x: 420, y: 600 },
-          5:  { x: 260, y: 600 },
-          6:  { x: 340, y: 470 },
-          7:  { x: 430, y: 365 },
-          8:  { x: 250, y: 365 },
-          9:  { x: 550, y: 275 },
-          10: { x: 340, y: 235 },
-          11: { x: 130, y: 275 }
+          2:  { x: 495, y: 565 }, // HB i kontringsskydd
+          3:  { x: 135, y: 390 }, // VB högre upp
+          4:  { x: 390, y: 605 }, // MB
+          5:  { x: 255, y: 590 }, // MB
+          6:  { x: 340, y: 465 }, // DM i kontringsskydd
+          7:  { x: 440, y: 350 },
+          8:  { x: 250, y: 350 },
+          9:  { x: 550, y: 265 },
+          10: { x: 340, y: 230 },
+          11: { x: 120, y: 260 }
         },
         opponents: {
           1:  { x: 340, y: 58 },
@@ -706,24 +779,26 @@
           11: { x: 400, y: 560 }
         },
         ball: { x: 325, y: 410 },
-        restIds: [4, 5, 6],
-        restLabel: 'STÄNG CENTRALA YTOR'
+        restIds: [2, 4, 5, 6],
+        restLabel: 'KONTRINGSSKYDD: MBx2, HB + DM'
       },
       fspu: {
         defaultView: 'full',
         defaults: { corridors: true, assistV: false, attackZones: false, defZones: false, pressLine: true, restDefense: false, opponents: true },
+        pressLineY: 435,
+        // Kompakt block: ca 3–3,5 zoner brett & ca 35 m från MB till CF, FW strax ovanför mittlinjen
         home: {
           1:  { x: 340, y: 895 },
-          2:  { x: 520, y: 650 },
-          3:  { x: 160, y: 650 },
-          4:  { x: 405, y: 660 },
-          5:  { x: 275, y: 660 },
-          6:  { x: 340, y: 535 },
-          7:  { x: 445, y: 460 },
-          8:  { x: 235, y: 460 },
-          9:  { x: 520, y: 380 },
-          10: { x: 340, y: 350 },
-          11: { x: 160, y: 380 }
+          2:  { x: 485, y: 695 },
+          3:  { x: 195, y: 695 },
+          4:  { x: 390, y: 705 },
+          5:  { x: 290, y: 705 },
+          6:  { x: 340, y: 605 },
+          7:  { x: 430, y: 535 },
+          8:  { x: 250, y: 535 },
+          9:  { x: 485, y: 470 },
+          10: { x: 340, y: 450 },
+          11: { x: 195, y: 470 }
         },
         opponents: {
           1:  { x: 340, y: 55 },
@@ -744,19 +819,20 @@
       },
       fora: {
         defaultView: 'def',
-        defaults: { corridors: true, assistV: false, attackZones: false, defZones: true, pressLine: false, restDefense: false, opponents: true },
+        defaults: { corridors: true, assistV: false, attackZones: false, defZones: true, pressLine: false, restDefense: true, opponents: true },
+        // Central närvaro: 3 försvarare (HB, MB, MB) + DM. VB fördröjer i yttre korridor, VCM första understöd, VY understöd uppifrån.
         home: {
           1:  { x: 340, y: 905 },
-          2:  { x: 480, y: 830 },
-          3:  { x: 200, y: 830 },
-          4:  { x: 390, y: 840 },
-          5:  { x: 290, y: 840 },
-          6:  { x: 340, y: 765 },
-          7:  { x: 455, y: 715 },
-          8:  { x: 225, y: 715 },
-          9:  { x: 530, y: 625 },
-          10: { x: 340, y: 590 },
-          11: { x: 150, y: 625 }
+          2:  { x: 445, y: 845 }, // HB inne centralt i boxen
+          3:  { x: 118, y: 805 }, // VB fördröjer i yttre korridor (säljer sig inte billigt)
+          4:  { x: 370, y: 850 }, // MB centralt
+          5:  { x: 290, y: 845 }, // MB centralt
+          6:  { x: 340, y: 780 }, // DM centralt framför backlinje
+          7:  { x: 445, y: 745 }, // HCM säkrar central/bortre yta
+          8:  { x: 195, y: 800 }, // VCM första understöd till VB
+          9:  { x: 505, y: 650 },
+          10: { x: 340, y: 615 },
+          11: { x: 135, y: 715 }  // VY understöd uppifrån (stänger spel hem/inåt)
         },
         opponents: {
           1:  { x: 340, y: 440 },
@@ -766,89 +842,89 @@
           5:  { x: 240, y: 525 },
           6:  { x: 340, y: 645 },
           7:  { x: 495, y: 760 },
-          8:  { x: 185, y: 760 },
+          8:  { x: 185, y: 755 },
           9:  { x: 575, y: 835 },
-          10: { x: 350, y: 800 },
-          11: { x: 280, y: 805 }
+          10: { x: 350, y: 805 },
+          11: { x: 92,  y: 785 } // Rättvänd bollhållare i yttre korridor
         },
-        ball: { x: 168, y: 775 },
-        restIds: [2, 3, 4, 5, 6],
-        restLabel: 'SKYDDA GOLDEN ZONE'
+        ball: { x: 100, y: 790 },
+        restIds: [2, 4, 5, 6],
+        restLabel: 'CENTRAL NÄRVARO: 3 FÖRS + DM'
       }
     };
 
     const PHASE_INFO = {
       buildup: {
-        title: 'SPU – Speluppbyggnad (1-4-1:2-3)',
+        title: 'SPU – Speluppbyggnad (3-2-5)',
         items: [
-          '• <strong>Spelkontroll & trygghet:</strong> Kortpassningsspel med mod att aktivera centrala spelare (6:a & CM) och tydliga spelvinklar.',
-          '• <strong>Spelvändning via 6:a/MB/MV:</strong> Låser motståndaren en sida vänder vi lugnt via sittande 6:a, MB eller MV.',
-          '• <strong>Kontringsskydd:</strong> MB + 6:a bildar ett kontringsskydd bakom bollhållaren så att vi vågar spela även i ytor med risk.'
+          '• <strong>Tålamod & kontroll:</strong> Bygger upp i formen <strong>3-2-5</strong>. Mycket boll och uppspel ska kretsa kring "2:an" centralt.',
+          '• <strong>Mål & tempoväxling:</strong> Sätt spelare rättvända i spelyta 2 (oavsett korridor). Lämnar motståndaren stor spelyta 3 (står över mittcirkelkant) prioriteras rakare spel via långt eller kort passningsspel.',
+          '• <strong>Diagonal kross & motrörelser:</strong> Längre diagonal krossboll används för att dra isär motståndet – annars kort/medellångt på marken. Motrörelser skapar ytor mellan linjerna.',
+          '• <strong>Rotation & Defensiva 4:an:</strong> Rotation på <strong>VB, VY och VCM</strong> (VB styr rotationen). Defensiva 4:an (MBx2, HB, DM) ska våga hantera och äga bollen.'
         ]
       },
       established: {
         title: 'Etablering (Offensiv planhalva)',
         items: [
-          '• <strong>Kontringsskydd:</strong> Backlinje (inkl. indragen ytterback) + sittande 6:a stänger centrala ytor bakom bollen.',
-          '• <strong>Mod genom trygghet:</strong> Tydlig positionell balans ger offensiva spelare trygghet att utmana och slå avgörande passningar.',
-          '• <strong>Assistytor & Golden Zone:</strong> Manipulera motståndaren för att nå assistytan och avsluta i Golden Zone.'
+          '• <strong>Tålamod:</strong> Spelvändningar och avlastande passningar är nycklarna för att öppna motståndaren.',
+          '• <strong>Defensiva 4:an & val av korridor:</strong> Defensiva 4:an (MBx2, HB, DM) vågar hantera och äga bollen samt värdera i vilken korridor vi ska attackera.',
+          '• <strong>Kontringsskydd & rotation:</strong> Kontringsskydd (MBx2, HB, DM) alltid prioriterat. Sätt spelare i position för att starta rotation eller manipulera motståndarna inför KTAGM.'
         ]
       },
       ktagm: {
         title: 'KTAGM – Komma till avslut & göra mål',
         items: [
-          '• <strong>Prio 1 & 2 i assistytan:</strong> Rakt inspel mellan MV och backlinje, i andra hand cut-back till Golden Zone.',
-          '• <strong>Roller i boxen:</strong> Forward centralt mot mål, bortre ytter mot bortre yta, bortre CM redo för cut-back.',
-          '• <strong>Understöd:</strong> Närmsta CM & YB säkrar bollinnehav och återerövring på bollsida.'
+          '• <strong>Från yttre korridor:</strong> Sök assistyta (pass/driv) eller skär inåt för avslut, instick, genombrott eller kombination i första hand. Därefter spelvändning till etablering mot motsatt assistyta.',
+          '• <strong>Från assistyta:</strong> Hårt inspel mellan målvakt och försvarare, eller cut-back till Golden Zone.',
+          '• <strong>Distansskott:</strong> Används för att tvinga motståndaren att sätta press, skapa ytor och tvinga dem arbeta fysiskt.'
         ]
       },
       off_trans: {
         title: 'Offensiv omställning',
         items: [
-          '• <strong>Säkra först – gå rakt vid läge:</strong> Kontrollera första passningen om motståndaren är samlad.',
-          '• <strong>När vi går rakt:</strong> Rättvänd bollhållare med tydlig obalans eller öppen yta bakom motståndarens backlinje.',
-          '• <strong>Balans:</strong> Behåll struktur bakom bollen så att inte ett bolltapp blir ett baklängesmål.'
+          '• <strong>Kontroll först:</strong> Kontroll på bollen och samla egna laget först – sedan går vi framåt.',
+          '• <strong>Undantag (gå rakt):</strong> Har vi redan en rättvänd spelare i spelyta 1 och motståndaren står högre än sin mittcirkelkant får vi gå rakt på spelyta 3.',
+          '• <strong>Tydlig balans:</strong> Undvik forcerade chansbollar i obalans; behåll kontroll och korta avstånd när laget flyttar upp.'
         ]
       },
       def_trans: {
         title: 'Defensiv omställning (Återerövring)',
         items: [
-          '• <strong>Direkt återerövring:</strong> När vi har numerär styrka och närhet till boll i etableringsfasen.',
-          '• <strong>Snabb omställning till form:</strong> Saknas närhet, eller spelar motståndaren ur pressen, stänger vi centralt och retirerar.',
-          '• <strong>Fyll på bakifrån och fram:</strong> Viktigaste centrala ytorna fylls först.'
+          '• <strong>Vid etablering (off. planhalva):</strong> Direkt återerövring för att vinna tillbaka bollen högt.',
+          '• <strong>Annars:</strong> Indirekt återerövring – fördröj bollhållaren och retirera samlat in i form.',
+          '• <strong>Kontringsskydd:</strong> <strong>MBx2, HB och DM</strong> utgör alltid vårt kontringsskydd bakom bollen.'
         ]
       },
       fspu: {
         title: 'FSPU – Förhindra speluppbyggnad',
         items: [
-          '• <strong>Positionsförsvar:</strong> Laget håller ihop i 3–3,5 zoner i sidled med korta avstånd.',
-          '• <strong>Press & understöd:</strong> Ingen kliver ensam utan tydligt understöd bakom sig.',
-          '• <strong>Pressutlösare:</strong> Boll över presslinje, felvänd mottagning eller lös passning från motståndare.'
+          '• <strong>Styrning & tålamod:</strong> Prioriterar att hålla motståndarna utvändigt och framför oss. Låt dem göra första misstaget.',
+          '• <strong>Kompakt lag:</strong> 3–3,5 zoner brett och ca 35 m från mittback till forward. Positionsförsvar med överflyttning och centrering.',
+          '• <strong>Presstriggers:</strong> Felpass, kort passning eller spel på spelare inom vår form.'
         ]
       },
       fora: {
         title: 'FORA – Förhindra och rädda avslut',
         items: [
-          '• <strong>Numerärt övertag i Golden Zone:</strong> Fler spelare än motståndaren i de farligaste centrala ytorna.',
-          '• <strong>Ytterback 1v1:</strong> Styr motståndaren utåt och neråt mot sidlinjen för att försvåra inspel.',
-          '• <strong>Tydliga roller centralt:</strong> Skydda central yta och cut-back-zonen framför straffområdeslinjen.'
+          '• <strong>Central närvaro:</strong> 3 försvarare + DM skyddar Golden Zone framför eget mål.',
+          '• <strong>Ytterback:</strong> Fördröj och förhindra genombrott – får inte sälja sig billigt mot rättvänd bollhållare i yttre korridor.',
+          '• <strong>Understöd bollsida:</strong> CM bollsida är första understöd till YB. Ytter bollsida ger understöd uppifrån till YB och förhindrar enkelt spel hem/till innermitt.'
         ]
       }
     };
 
     const COLOR_THEMES = [
-      { name: 'Grön/Vit',  fill: '#16a34a', stroke: '#ffffff', text: '#ffffff', badgeClass: 'bg-emerald-600' },
-      { name: 'Vit/Grön',  fill: '#ffffff', stroke: '#14532d', text: '#0f172a', badgeClass: 'bg-slate-100' },
-      { name: 'Röd/Vit',   fill: '#dc2626', stroke: '#ffffff', text: '#ffffff', badgeClass: 'bg-red-600' },
-      { name: 'Blå/Vit',   fill: '#2563eb', stroke: '#ffffff', text: '#ffffff', badgeClass: 'bg-blue-600' },
-      { name: 'Svart/Vit', fill: '#0f172a', stroke: '#ffffff', text: '#ffffff', badgeClass: 'bg-slate-900' }
+      { name: 'Grön / Vit', fill: '#16a34a', stroke: '#ffffff', text: '#ffffff', badgeClass: 'bg-emerald-600' },
+      { name: 'Vit / Grön', fill: '#ffffff', stroke: '#15803d', text: '#14532d', badgeClass: 'bg-emerald-700' },
+      { name: 'Blå / Vit',  fill: '#2563eb', stroke: '#ffffff', text: '#ffffff', badgeClass: 'bg-blue-600' },
+      { name: 'Röd / Vit',  fill: '#dc2626', stroke: '#ffffff', text: '#ffffff', badgeClass: 'bg-red-600' }
     ];
 
     function deepClone(obj) {
       return JSON.parse(JSON.stringify(obj));
     }
 
-    // Skapa sparat tillstånd per flik (positioner, vy, lager & ritade linjer)
+    // Skapa sparat tillstånd per flik (positioner, vy, lager, ritningar & animation-slides)
     function initTabStates() {
       const states = {};
       for (const key of Object.keys(PRESETS)) {
@@ -859,7 +935,18 @@
           opponents: deepClone(p.opponents),
           ball: deepClone(p.ball),
           layers: deepClone(p.defaults),
-          lines: []
+          pressLineY: p.pressLineY ?? 435,
+          lines: [],
+          rects: [],
+          history: [], // lagrar ordning av 'line' / 'rect' för ångra
+          slides: [
+            {
+              home: deepClone(p.home),
+              opponents: deepClone(p.opponents),
+              ball: deepClone(p.ball)
+            }
+          ],
+          activeSlide: 0
         };
       }
       return states;
@@ -870,17 +957,24 @@
     let currentThemeIdx = 0;
 
     // Ritverktygets tillstånd
-    let toolMode = 'move'; // 'move' | 'draw'
+    let toolMode = 'move'; // 'move' | 'draw' | 'rect'
     let lineDashed = false;
     let lineArrow = true;
+    let rectFilled = true;
     let lineColor = '#ffffff';
     let drawingLine = null; // { x1, y1, x2, y2 }
+
+    // Animeringens tillstånd
+    let isPlaying = false;
+    let animFrameId = null;
+    let animLoop = false;
 
     // DOM-element
     const svg = document.getElementById('pitch-svg');
     const layerHome = document.getElementById('layer-home');
     const layerOpponents = document.getElementById('layer-opponents');
     const layerBall = document.getElementById('layer-ball');
+    const layerRects = document.getElementById('layer-rects');
     const layerLines = document.getElementById('layer-lines');
     const layerLinePreview = document.getElementById('layer-line-preview');
     const layerCorridors = document.getElementById('layer-corridors');
@@ -903,12 +997,25 @@
 
     const toolMoveBtn = document.getElementById('tool-move');
     const toolDrawBtn = document.getElementById('tool-draw');
+    const toolRectBtn = document.getElementById('tool-rect');
+    const optsLine = document.getElementById('opts-line');
+    const optsRect = document.getElementById('opts-rect');
     const lineSolidBtn = document.getElementById('line-solid');
     const lineDashedBtn = document.getElementById('line-dashed');
     const lineArrowBtn = document.getElementById('line-arrow');
+    const rectFilledBtn = document.getElementById('rect-filled');
+    const rectOutlineBtn = document.getElementById('rect-outline');
     const colorDots = document.querySelectorAll('.color-dot');
     const btnUndoLine = document.getElementById('btn-undo-line');
     const btnClearLines = document.getElementById('btn-clear-lines');
+
+    const slidesContainer = document.getElementById('slides-container');
+    const btnAddSlide = document.getElementById('btn-add-slide');
+    const btnDelSlide = document.getElementById('btn-del-slide');
+    const animSpeedSel = document.getElementById('anim-speed');
+    const btnLoop = document.getElementById('btn-loop');
+    const btnPlay = document.getElementById('btn-play');
+    const btnExportVideo = document.getElementById('btn-export-video');
 
     const chkCorridors = document.getElementById('chk-corridors');
     const chkAssistV = document.getElementById('chk-assist-v');
@@ -917,15 +1024,192 @@
     const chkPressLine = document.getElementById('chk-press-line');
     const chkRestDefense = document.getElementById('chk-rest-defense');
     const chkOpponents = document.getElementById('chk-opponents');
-
     const infoTitle = document.getElementById('info-title');
     const infoList = document.getElementById('info-list');
     const toast = document.getElementById('toast');
 
+    let toastTimer = null;
     function showToast(msg) {
+      if (!toast) return;
       toast.textContent = msg;
       toast.classList.add('show');
-      setTimeout(() => toast.classList.remove('show'), 2400);
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove('show'), 2400);
+    }
+
+    function renderRects() {
+      layerRects.innerHTML = '';
+      const rects = tabStates[currentPhase].rects;
+      rects.forEach((rc, idx) => {
+        const el = createSvgEl('rect', {
+          class: 'drawn-rect',
+          x: rc.x, y: rc.y, width: rc.w, height: rc.h, rx: '4',
+          fill: rc.filled ? hexToRgba(rc.color, 0.24) : 'none',
+          stroke: rc.color,
+          'stroke-width': '2.5'
+        });
+        if (!rc.filled) el.setAttribute('stroke-dasharray', '7,5');
+        el.setAttribute('title', 'Klicka för att ta bort rektangel');
+        el.addEventListener('click', (e) => {
+          if (toolMode === 'draw' || toolMode === 'rect') {
+            e.stopPropagation();
+            tabStates[currentPhase].rects.splice(idx, 1);
+            renderRects();
+            showToast('Rektangel borttagen');
+          }
+        });
+        layerRects.appendChild(el);
+      });
+    }
+
+    function hexToRgba(hex, alpha) {
+      const r = parseInt(hex.slice(1, 3), 16);
+      const g = parseInt(hex.slice(3, 5), 16);
+      const b = parseInt(hex.slice(5, 7), 16);
+      return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    }
+
+    function renderLines() {
+      layerLines.innerHTML = '';
+      const lines = tabStates[currentPhase].lines;
+      lines.forEach((ln, idx) => {
+        const el = createSvgEl('line', {
+          class: 'drawn-line',
+          x1: ln.x1, y1: ln.y1, x2: ln.x2, y2: ln.y2,
+          stroke: ln.color,
+          'stroke-width': '3.5',
+          'stroke-linecap': 'round'
+        });
+        if (ln.dashed) el.setAttribute('stroke-dasharray', '10,8');
+        if (ln.arrow) el.setAttribute('marker-end', `url(#arrow-${ln.color.replace('#', '')})`);
+        el.setAttribute('title', 'Klicka för att ta bort linje');
+        el.addEventListener('click', (e) => {
+          if (toolMode === 'draw' || toolMode === 'rect') {
+            e.stopPropagation();
+            tabStates[currentPhase].lines.splice(idx, 1);
+            renderLines();
+            showToast('Linje borttagen');
+          }
+        });
+        layerLines.appendChild(el);
+      });
+    }
+
+    function saveCurrentToActiveSlide() {
+      const st = tabStates[currentPhase];
+      if (!st.slides[st.activeSlide]) return;
+      st.slides[st.activeSlide] = {
+        home: deepClone(st.home),
+        opponents: deepClone(st.opponents),
+        ball: deepClone(st.ball)
+      };
+    }
+
+    function renderSlidesUI() {
+      const st = tabStates[currentPhase];
+      slidesContainer.innerHTML = '';
+      st.slides.forEach((_, idx) => {
+        const b = document.createElement('button');
+        b.className = `slide-btn px-2 py-1 rounded-md text-xs font-bold border border-slate-700 bg-slate-950 text-slate-300 hover:text-white ${idx === st.activeSlide ? 'active' : ''}`;
+        b.textContent = String(idx + 1);
+        b.title = `Visa steg ${idx + 1}`;
+        b.addEventListener('click', () => {
+          stopAnimation();
+          st.activeSlide = idx;
+          st.home = deepClone(st.slides[idx].home);
+          st.opponents = deepClone(st.slides[idx].opponents);
+          st.ball = deepClone(st.slides[idx].ball);
+          renderAll();
+        });
+        slidesContainer.appendChild(b);
+      });
+    }
+
+    function stopAnimation() {
+      if (animFrameId) {
+        cancelAnimationFrame(animFrameId);
+        animFrameId = null;
+      }
+      isPlaying = false;
+      btnPlay.innerHTML = '▶ Spela';
+    }
+
+    function playAnimation() {
+      const st = tabStates[currentPhase];
+      if (st.slides.length < 2) {
+        showToast('Lägg till minst 2 steg (+ Steg) för att spela upp animering');
+        return;
+      }
+      if (isPlaying) {
+        stopAnimation();
+        return;
+      }
+      isPlaying = true;
+      btnPlay.innerHTML = '■ Stoppa';
+      let segIdx = 0;
+      let startTime = null;
+      const duration = Number(animSpeedSel.value);
+
+      function step(ts) {
+        if (!isPlaying) return;
+        if (!startTime) startTime = ts;
+        const t = Math.min(1, (ts - startTime) / duration);
+        // Mjuk ease-in-out
+        const e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+
+        const from = st.slides[segIdx];
+        const to = st.slides[segIdx + 1];
+
+        for (let i = 1; i <= 11; i++) {
+          st.home[i] = {
+            x: from.home[i].x + (to.home[i].x - from.home[i].x) * e,
+            y: from.home[i].y + (to.home[i].y - from.home[i].y) * e
+          };
+          st.opponents[i] = {
+            x: from.opponents[i].x + (to.opponents[i].x - from.opponents[i].x) * e,
+            y: from.opponents[i].y + (to.opponents[i].y - from.opponents[i].y) * e
+          };
+        }
+        st.ball = {
+          x: from.ball.x + (to.ball.x - from.ball.x) * e,
+          y: from.ball.y + (to.ball.y - from.ball.y) * e
+        };
+
+        // Snabb uppdatering av transform utan att bygga om hela DOM:en
+        layerHome.querySelectorAll('.draggable').forEach(el => {
+          const id = Number(el.getAttribute('data-id'));
+          el.setAttribute('transform', `translate(${st.home[id].x}, ${st.home[id].y})`);
+        });
+        layerOpponents.querySelectorAll('.draggable').forEach(el => {
+          const id = Number(el.getAttribute('data-id'));
+          el.setAttribute('transform', `translate(${st.opponents[id].x}, ${st.opponents[id].y})`);
+        });
+        const ballEl = layerBall.querySelector('.draggable');
+        if (ballEl) ballEl.setAttribute('transform', `translate(${st.ball.x}, ${st.ball.y})`);
+        updateRestDefense();
+
+        if (t >= 1) {
+          segIdx++;
+          startTime = null;
+          st.activeSlide = segIdx;
+          renderSlidesUI();
+          if (segIdx >= st.slides.length - 1) {
+            if (animLoop) {
+              segIdx = 0;
+              st.activeSlide = 0;
+              renderSlidesUI();
+            } else {
+              stopAnimation();
+              return;
+            }
+          }
+        }
+        animFrameId = requestAnimationFrame(step);
+      }
+
+      st.activeSlide = 0;
+      renderSlidesUI();
+      animFrameId = requestAnimationFrame(step);
     }
 
     function createSvgEl(tag, attrs = {}) {
@@ -964,34 +1248,9 @@
       layerAttackZones.style.display = (!l.assistV && l.attackZones) ? 'block' : 'none';
       layerDefZones.style.display = l.defZones ? 'block' : 'none';
       layerPressLine.style.display = l.pressLine ? 'block' : 'none';
+      layerPressLine.setAttribute('transform', `translate(0, ${tabStates[currentPhase].pressLineY})`);
       layerRestDefense.style.display = l.restDefense ? 'block' : 'none';
       layerOpponents.style.display = l.opponents ? 'block' : 'none';
-    }
-
-    function renderLines() {
-      layerLines.innerHTML = '';
-      const lines = tabStates[currentPhase].lines;
-      lines.forEach((ln, idx) => {
-        const el = createSvgEl('line', {
-          class: 'drawn-line',
-          x1: ln.x1, y1: ln.y1, x2: ln.x2, y2: ln.y2,
-          stroke: ln.color,
-          'stroke-width': '3.5',
-          'stroke-linecap': 'round'
-        });
-        if (ln.dashed) el.setAttribute('stroke-dasharray', '10,8');
-        if (ln.arrow) el.setAttribute('marker-end', `url(#arrow-${ln.color.replace('#', '')})`);
-        el.setAttribute('title', 'Klicka för att ta bort linje');
-        el.addEventListener('click', (e) => {
-          if (toolMode === 'draw') {
-            e.stopPropagation();
-            tabStates[currentPhase].lines.splice(idx, 1);
-            renderLines();
-            showToast('Linje borttagen');
-          }
-        });
-        layerLines.appendChild(el);
-      });
     }
 
     function renderAll() {
@@ -1076,7 +1335,9 @@
       layerBall.appendChild(bg);
 
       syncLayerCheckboxes();
+      renderRects();
       renderLines();
+      renderSlidesUI();
       updateRestDefense();
 
       const info = PHASE_INFO[currentPhase];
@@ -1097,10 +1358,11 @@
     }
 
     svg.addEventListener('pointerdown', (e) => {
+      if (isPlaying) stopAnimation();
       const p = getSvgPoint(e);
 
-      if (toolMode === 'draw') {
-        if (e.target.classList && e.target.classList.contains('drawn-line')) return;
+      if (toolMode === 'draw' || toolMode === 'rect') {
+        if (e.target.classList && (e.target.classList.contains('drawn-line') || e.target.classList.contains('drawn-rect'))) return;
         e.preventDefault();
         drawingLine = { x1: p.x, y1: p.y, x2: p.x, y2: p.y };
         svg.setPointerCapture(e.pointerId);
@@ -1112,6 +1374,12 @@
       e.preventDefault();
       const group = target.getAttribute('data-group');
       const id = target.getAttribute('data-id');
+      if (group === 'pressLine') {
+        activeDrag = { el: target, group: 'pressLine', id: 'pressLine', offsetX: 0, offsetY: tabStates[currentPhase].pressLineY - p.y };
+        target.classList.add('dragging');
+        target.setPointerCapture(e.pointerId);
+        return;
+      }
       const currentPos = group === 'ball'
         ? tabStates[currentPhase].ball
         : tabStates[currentPhase][group][id];
@@ -1139,10 +1407,35 @@
         return;
       }
 
+      if (toolMode === 'rect' && drawingLine) {
+        e.preventDefault();
+        drawingLine.x2 = p.x;
+        drawingLine.y2 = p.y;
+        const rx = Math.min(drawingLine.x1, drawingLine.x2);
+        const ry = Math.min(drawingLine.y1, drawingLine.y2);
+        const rw = Math.abs(drawingLine.x2 - drawingLine.x1);
+        const rh = Math.abs(drawingLine.y2 - drawingLine.y1);
+        layerLinePreview.innerHTML = '';
+        const prev = createSvgEl('rect', {
+          x: rx, y: ry, width: rw, height: rh, rx: '4',
+          fill: rectFilled ? hexToRgba(lineColor, 0.24) : 'none',
+          stroke: lineColor, 'stroke-width': '2.5', opacity: '0.9'
+        });
+        if (!rectFilled) prev.setAttribute('stroke-dasharray', '7,5');
+        layerLinePreview.appendChild(prev);
+        return;
+      }
+
       if (!activeDrag) return;
       e.preventDefault();
-      const nx = Math.max(18, Math.min(662, p.x + activeDrag.offsetX));
-      const ny = Math.max(18, Math.min(942, p.y + activeDrag.offsetY));
+      if (activeDrag.group === 'pressLine') {
+        const ny = Math.max(40, Math.min(920, p.y + activeDrag.offsetY));
+        tabStates[currentPhase].pressLineY = ny;
+        activeDrag.el.setAttribute('transform', `translate(0, ${ny})`);
+        return;
+      }
+      const nx = Math.max(20, Math.min(660, p.x + activeDrag.offsetX));
+      const ny = Math.max(20, Math.min(940, p.y + activeDrag.offsetY));
 
       if (activeDrag.group === 'ball') {
         tabStates[currentPhase].ball = { x: nx, y: ny };
@@ -1164,12 +1457,29 @@
             x1: drawingLine.x1, y1: drawingLine.y1, x2: drawingLine.x2, y2: drawingLine.y2,
             color: lineColor, dashed: lineDashed, arrow: lineArrow
           });
+          tabStates[currentPhase].history.push('line');
           renderLines();
         }
         drawingLine = null;
         layerLinePreview.innerHTML = '';
       }
+      if (toolMode === 'rect' && drawingLine) {
+        const rx = Math.min(drawingLine.x1, drawingLine.x2);
+        const ry = Math.min(drawingLine.y1, drawingLine.y2);
+        const rw = Math.abs(drawingLine.x2 - drawingLine.x1);
+        const rh = Math.abs(drawingLine.y2 - drawingLine.y1);
+        if (rw > 10 && rh > 10) {
+          tabStates[currentPhase].rects.push({
+            x: rx, y: ry, w: rw, h: rh, color: lineColor, filled: rectFilled
+          });
+          tabStates[currentPhase].history.push('rect');
+          renderRects();
+        }
+        drawingLine = null;
+        layerLinePreview.innerHTML = '';
+      }
       if (activeDrag) {
+        saveCurrentToActiveSlide();
         activeDrag.el.classList.remove('dragging');
         activeDrag = null;
       }
@@ -1182,6 +1492,7 @@
     // =========================================================================
     phaseBtns.forEach(btn => {
       btn.addEventListener('click', () => {
+        stopAnimation();
         currentPhase = btn.dataset.phase;
         phaseBtns.forEach(b => {
           const active = b.dataset.phase === currentPhase;
@@ -1201,18 +1512,20 @@
     });
 
     // Ritverktygs-kontroller
-    toolMoveBtn.addEventListener('click', () => {
-      toolMode = 'move';
-      toolMoveBtn.classList.add('active');
-      toolDrawBtn.classList.remove('active');
-      svg.classList.remove('draw-mode');
-    });
-    toolDrawBtn.addEventListener('click', () => {
-      toolMode = 'draw';
-      toolDrawBtn.classList.add('active');
-      toolMoveBtn.classList.remove('active');
-      svg.classList.add('draw-mode');
-    });
+    function setToolMode(mode) {
+      toolMode = mode;
+      toolMoveBtn.classList.toggle('active', mode === 'move');
+      toolDrawBtn.classList.toggle('active', mode === 'draw');
+      toolRectBtn.classList.toggle('active', mode === 'rect');
+      optsLine.classList.toggle('hidden', mode === 'rect');
+      optsRect.classList.toggle('hidden', mode !== 'rect');
+      optsRect.classList.toggle('flex', mode === 'rect');
+      svg.classList.toggle('draw-mode', mode === 'draw' || mode === 'rect');
+    }
+    toolMoveBtn.addEventListener('click', () => setToolMode('move'));
+    toolDrawBtn.addEventListener('click', () => setToolMode('draw'));
+    toolRectBtn.addEventListener('click', () => setToolMode('rect'));
+
     lineSolidBtn.addEventListener('click', () => {
       lineDashed = false;
       lineSolidBtn.classList.add('active');
@@ -1227,6 +1540,16 @@
       lineArrow = !lineArrow;
       lineArrowBtn.classList.toggle('active', lineArrow);
     });
+    rectFilledBtn.addEventListener('click', () => {
+      rectFilled = true;
+      rectFilledBtn.classList.add('active');
+      rectOutlineBtn.classList.remove('active');
+    });
+    rectOutlineBtn.addEventListener('click', () => {
+      rectFilled = false;
+      rectOutlineBtn.classList.add('active');
+      rectFilledBtn.classList.remove('active');
+    });
     colorDots.forEach(dot => {
       dot.addEventListener('click', () => {
         lineColor = dot.dataset.lcolor;
@@ -1234,19 +1557,210 @@
       });
     });
     btnUndoLine.addEventListener('click', () => {
-      if (tabStates[currentPhase].lines.length > 0) {
-        tabStates[currentPhase].lines.pop();
+      const st = tabStates[currentPhase];
+      const last = st.history.pop();
+      if (last === 'rect' && st.rects.length > 0) {
+        st.rects.pop();
+        renderRects();
+      } else if (last === 'line' && st.lines.length > 0) {
+        st.lines.pop();
         renderLines();
+      } else if (st.lines.length > 0) {
+        st.lines.pop();
+        renderLines();
+      } else if (st.rects.length > 0) {
+        st.rects.pop();
+        renderRects();
       }
     });
     btnClearLines.addEventListener('click', () => {
       tabStates[currentPhase].lines = [];
+      tabStates[currentPhase].rects = [];
+      tabStates[currentPhase].history = [];
       renderLines();
-      showToast('Linjer rensade för denna flik');
+      renderRects();
+      showToast('Ritningar rensade för denna flik');
     });
+
+    // Animering / Slides-kontroller
+    btnAddSlide.addEventListener('click', () => {
+      stopAnimation();
+      const st = tabStates[currentPhase];
+      st.slides.push({
+        home: deepClone(st.home),
+        opponents: deepClone(st.opponents),
+        ball: deepClone(st.ball)
+      });
+      st.activeSlide = st.slides.length - 1;
+      renderSlidesUI();
+      showToast(`Steg ${st.slides.length} tillagt – flytta pluttarna för att skapa rörelse!`);
+    });
+    btnDelSlide.addEventListener('click', () => {
+      stopAnimation();
+      const st = tabStates[currentPhase];
+      if (st.slides.length <= 1) {
+        showToast('Minst ett steg måste finnas kvar');
+        return;
+      }
+      st.slides.splice(st.activeSlide, 1);
+      st.activeSlide = Math.max(0, st.activeSlide - 1);
+      const s = st.slides[st.activeSlide];
+      st.home = deepClone(s.home);
+      st.opponents = deepClone(s.opponents);
+      st.ball = deepClone(s.ball);
+      renderAll();
+      showToast('Steg borttaget');
+    });
+    btnLoop.addEventListener('click', () => {
+      animLoop = !animLoop;
+      btnLoop.classList.toggle('active', animLoop);
+    });
+    btnPlay.addEventListener('click', playAnimation);
+
+    // Spela in och spara animeringen som videoklipp (.webm)
+    async function exportAnimationAsVideo() {
+      const st = tabStates[currentPhase];
+      if (st.slides.length < 2) {
+        showToast('Lägg till minst 2 steg (+ Steg) för att spara ett videoklipp');
+        return;
+      }
+      if (typeof MediaRecorder === 'undefined' || !HTMLCanvasElement.prototype.captureStream) {
+        showToast('Din webbläsare stöder tyvärr inte videoinspelning.');
+        return;
+      }
+
+      stopAnimation();
+      const origLabel = btnExportVideo.innerHTML;
+      btnExportVideo.disabled = true;
+      btnExportVideo.innerHTML = '⏺ Spelar in...';
+
+      try {
+        const vb = svg.getAttribute('viewBox').split(' ').map(Number);
+        const w = vb[2];
+        const h = vb[3];
+        const mimeTypes = [
+          'video/mp4;codecs=avc1.42E01E',
+          'video/mp4',
+          'video/webm;codecs=vp9',
+          'video/webm;codecs=vp8',
+          'video/webm'
+        ];
+        const mimeType = mimeTypes.find(t => MediaRecorder.isTypeSupported(t)) || '';
+        const isMp4 = mimeType.includes('mp4');
+        const ext = isMp4 ? 'mp4' : 'webm';
+        const stream = canvas.captureStream(30);
+        const recorder = mimeType
+          ? new MediaRecorder(stream, { mimeType })
+          : new MediaRecorder(stream);
+
+        const chunks = [];
+        recorder.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) chunks.push(e.data);
+        };
+
+        const donePromise = new Promise((resolve) => {
+          recorder.onstop = resolve;
+        });
+
+        const serializer = new XMLSerializer();
+        function drawSvgFrame() {
+          return new Promise((resolve) => {
+            const svgStr = serializer.serializeToString(svg);
+            const blob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const img = new Image();
+            img.onload = () => {
+              ctx.clearRect(0, 0, w, h);
+              ctx.drawImage(img, 0, 0, w, h);
+              URL.revokeObjectURL(url);
+              resolve();
+            };
+            img.onerror = () => {
+              URL.revokeObjectURL(url);
+              resolve();
+            };
+            img.src = url;
+          });
+        }
+
+        function applyPositions(from, to, e) {
+          for (let i = 1; i <= 11; i++) {
+            st.home[i] = {
+              x: from.home[i].x + (to.home[i].x - from.home[i].x) * e,
+              y: from.home[i].y + (to.home[i].y - from.home[i].y) * e
+            };
+            st.opponents[i] = {
+              x: from.opponents[i].x + (to.opponents[i].x - from.opponents[i].x) * e,
+              y: from.opponents[i].y + (to.opponents[i].y - from.opponents[i].y) * e
+            };
+          }
+          st.ball = {
+            x: from.ball.x + (to.ball.x - from.ball.x) * e,
+            y: from.ball.y + (to.ball.y - from.ball.y) * e
+          };
+          layerHome.querySelectorAll('.draggable').forEach(el => {
+            const id = Number(el.getAttribute('data-id'));
+            el.setAttribute('transform', `translate(${st.home[id].x}, ${st.home[id].y})`);
+          });
+          layerOpponents.querySelectorAll('.draggable').forEach(el => {
+            const id = Number(el.getAttribute('data-id'));
+            el.setAttribute('transform', `translate(${st.opponents[id].x}, ${st.opponents[id].y})`);
+          });
+          const ballEl = layerBall.querySelector('.draggable');
+          if (ballEl) ballEl.setAttribute('transform', `translate(${st.ball.x}, ${st.ball.y})`);
+          updateRestDefense();
+        }
+
+        const duration = Number(animSpeedSel.value);
+        const fps = 30;
+        const framesPerSeg = Math.max(10, Math.round((duration / 1000) * fps));
+
+        recorder.start();
+
+        // Rendera varje steg-segment bildruta för bildruta
+        for (let segIdx = 0; segIdx < st.slides.length - 1; segIdx++) {
+          const from = st.slides[segIdx];
+          const to = st.slides[segIdx + 1];
+          for (let f = 0; f <= framesPerSeg; f++) {
+            const t = f / framesPerSeg;
+            const e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+            applyPositions(from, to, e);
+            await drawSvgFrame();
+            await new Promise(r => setTimeout(r, 1000 / fps));
+          }
+        }
+
+        // Håll slutbilden en kort stund (ca 0,6 s)
+        await new Promise(r => setTimeout(r, 600));
+        recorder.stop();
+        await donePromise;
+
+        const videoBlob = new Blob(chunks, { type: mimeType || 'video/webm' });
+        const videoUrl = URL.createObjectURL(videoBlob);
+        const a = document.createElement('a');
+        a.href = videoUrl;
+        a.download = `VDIF-2027-${currentPhase}.${ext}`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(videoUrl), 5000);
+
+        st.activeSlide = st.slides.length - 1;
+        renderSlidesUI();
+        showToast(`Videoklipp sparat som .${ext}!`);
+      } catch (err) {
+        showToast('Kunde inte spela in videoklippet.');
+      } finally {
+        btnExportVideo.disabled = false;
+        btnExportVideo.innerHTML = origLabel;
+      }
+    }
+
+    btnExportVideo.addEventListener('click', exportAnimationAsVideo);
 
     // Återställ flik
     btnReset.addEventListener('click', () => {
+      stopAnimation();
       const p = PRESETS[currentPhase];
       tabStates[currentPhase] = {
         view: p.defaultView,
@@ -1254,7 +1768,18 @@
         opponents: deepClone(p.opponents),
         ball: deepClone(p.ball),
         layers: deepClone(p.defaults),
-        lines: []
+        pressLineY: p.pressLineY ?? 435,
+        lines: [],
+        rects: [],
+        history: [],
+        slides: [
+          {
+            home: deepClone(p.home),
+            opponents: deepClone(p.opponents),
+            ball: deepClone(p.ball)
+          }
+        ],
+        activeSlide: 0
       };
       renderAll();
       showToast('Fliken återställd till utgångsläget');
