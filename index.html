@@ -1638,6 +1638,10 @@
         const vb = svg.getAttribute('viewBox').split(' ').map(Number);
         const w = vb[2];
         const h = vb[3];
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
         const mimeTypes = [
           'video/mp4;codecs=avc1.42E01E',
           'video/mp4',
